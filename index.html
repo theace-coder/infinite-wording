@@ -1,0 +1,3738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>INF1NITE WORDING — Unbounded Orthogonal Word Strategy & Wordfish Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          keyframes: {
+            floatSlow: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-4px)' },
+            },
+            shimmer: {
+              '0%': { backgroundPosition: '-200% 0' },
+              '100%': { backgroundPosition: '200% 0' },
+            },
+            modalPop: {
+              '0%': { opacity: '0', transform: 'scale(0.95) translateY(8px)' },
+              '100%': { opacity: '1', transform: 'scale(1) translateY(0)' },
+            }
+          },
+          animation: {
+            'float-slow': 'floatSlow 3.2s ease-in-out infinite',
+            'shimmer': 'shimmer 3s linear infinite',
+            'modal-pop': 'modalPop 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #F6F5F0;
+      color: #18181B;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    #gameCanvas.dragging {
+      cursor: grabbing;
+    }
+    .feed-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .feed-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .feed-scroll::-webkit-scrollbar-thumb {
+      background: #D4CFC4;
+      border-radius: 9999px;
+    }
+    @keyframes pulseRing {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-subtle {
+      animation: pulseRing 1.8s ease-in-out infinite;
+    }
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .glass-dark {
+      background: rgba(15, 17, 23, 0.92);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen font-sans antialiased">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION & LIVE MATCH / WORDFISH BAR                            -->
+  <!-- ===================================================================== -->
+  <header class="h-14 shrink-0 bg-white/95 backdrop-blur border-b border-stone-200 px-3 sm:px-5 flex items-center justify-between z-20">
+    <div class="flex items-center gap-2.5 sm:gap-3">
+      <button id="homeLogoBtn" type="button" class="flex items-center gap-2.5 text-left group">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-zinc-900 text-white font-mono font-bold text-sm tracking-tight shadow-sm group-hover:bg-blue-700 transition-colors">
+          1W
+        </span>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-zinc-900 leading-none">
+              INF<span class="text-blue-700">1</span>NITE WORDING
+            </h1>
+            <span class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono font-semibold bg-stone-100 text-zinc-600 border border-stone-200 rounded">
+              OSS + WORDFISH
+            </span>
+          </div>
+          <p id="matchSubtitle" class="hidden sm:block text-[11px] text-zinc-500 mt-0.5">Unbounded Orthogonal Word Strategy</p>
+        </div>
+      </button>
+
+      <!-- Explicit Input Mode Indicator Pill -->
+      <div id="inputModeBadge" class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 transition-colors">
+        <span id="inputModeDot" class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        <span id="inputModeText">PAN MODE (WASD)</span>
+      </div>
+    </div>
+
+    <!-- Center Scoreboards & Clocks -->
+    <div id="hudScoreCluster" class="flex items-center gap-2 sm:gap-3">
+      <!-- Player 1 Card -->
+      <div id="playerHudCard" class="flex items-center gap-2 bg-blue-50/80 border border-blue-200 rounded-xl px-2.5 sm:px-3 py-1 transition-all">
+        <div class="flex items-center gap-2">
+          <span id="hudPlayerAvatar" class="w-5 h-5 rounded-md bg-blue-700 text-white font-mono font-bold text-[10px] flex items-center justify-center shrink-0">P1</span>
+          <div>
+            <div class="flex items-center gap-1">
+              <span id="playerNameLabel" class="text-[10px] font-bold uppercase tracking-wider text-blue-950 leading-none max-w-[78px] truncate">Player</span>
+              <span id="hudPlayerElo" class="hidden sm:inline font-mono text-[9px] font-semibold text-blue-700 bg-blue-100/80 px-1 rounded">1200</span>
+            </div>
+            <div id="playerScoreDisplay" class="font-mono font-extrabold text-sm sm:text-base text-zinc-900 leading-tight transition-transform">0</div>
+          </div>
+        </div>
+        <div id="playerClockBox" class="hidden pl-2 border-l border-blue-200 text-right">
+          <div class="text-[9px] uppercase font-semibold text-blue-700">Clock</div>
+          <div id="playerClockDisplay" class="font-mono font-bold text-xs sm:text-sm text-zinc-900">05:00</div>
+        </div>
+      </div>
+
+      <!-- Shared Clock -->
+      <div id="sharedClockBox" class="hidden bg-zinc-900 text-white rounded-xl px-3 py-1 text-center shadow-sm">
+        <div class="text-[9px] uppercase tracking-wider text-zinc-400 font-semibold">Time Left</div>
+        <div id="sharedClockDisplay" class="font-mono font-bold text-xs sm:text-sm">05:00</div>
+      </div>
+
+      <!-- Opponent / Bot / P2 Card -->
+      <div id="opponentHudCard" class="hidden flex items-center gap-2 bg-amber-50/80 border border-amber-200 rounded-xl px-2.5 sm:px-3 py-1 transition-all">
+        <div class="flex items-center gap-2">
+          <span id="hudOpponentAvatar" class="w-5 h-5 rounded-md bg-amber-600 text-white font-mono font-bold text-[10px] flex items-center justify-center shrink-0">AI</span>
+          <div>
+            <div id="opponentNameLabel" class="text-[10px] font-bold uppercase tracking-wider text-amber-950 leading-none max-w-[95px] truncate">Bot</div>
+            <div id="opponentScoreDisplay" class="font-mono font-extrabold text-sm sm:text-base text-zinc-900 leading-tight transition-transform">0</div>
+          </div>
+        </div>
+        <div id="opponentClockBox" class="hidden pl-2 border-l border-amber-200 text-right">
+          <div class="text-[9px] uppercase font-semibold text-amber-800">Clock</div>
+          <div id="opponentClockDisplay" class="font-mono font-bold text-xs sm:text-sm text-zinc-900">05:00</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="headerProfileBtn" type="button" title="Switch or Edit Local Profile" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-700 bg-stone-100 hover:bg-stone-200/80 border border-stone-200 transition">
+        <span id="headerProfileDot" class="w-2 h-2 rounded-full bg-blue-600"></span>
+        <span id="headerProfileName" class="max-w-[84px] truncate">Profile</span>
+      </button>
+      <button id="endMatchEarlyBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 transition">
+        Finish
+      </button>
+      <button id="rulesBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-zinc-700 bg-white border border-stone-200 hover:bg-stone-50 transition">
+        Rules
+      </button>
+      <button id="openMenuBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-zinc-900 hover:bg-zinc-800 transition shadow-sm">
+        Lobby
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN WORKSPACE                                                        -->
+  <!-- ===================================================================== -->
+  <div class="relative flex-1 flex overflow-hidden">
+
+    <!-- Wordfish Vertical Evaluation Bar (Visible during Wordfish Review Mode) -->
+    <div id="wordfishEvalBarContainer" class="hidden w-7 sm:w-8 shrink-0 bg-zinc-900 border-r border-zinc-800 flex flex-col justify-between items-center py-2 z-10 select-none">
+      <span id="evalTopLabel" class="font-mono text-[9px] font-bold text-amber-400">0</span>
+      <div class="relative flex-1 w-2.5 my-1.5 rounded-full bg-amber-500/90 overflow-hidden shadow-inner">
+        <div id="evalPlayerFill" class="absolute bottom-0 left-0 right-0 bg-blue-500 transition-all duration-500 ease-out" style="height: 50%;"></div>
+        <div class="absolute top-1/2 left-0 right-0 h-px bg-white/50"></div>
+      </div>
+      <span id="evalBottomLabel" class="font-mono text-[9px] font-bold text-blue-400">0</span>
+    </div>
+
+    <!-- Infinite Canvas Viewport -->
+    <main class="relative flex-1 h-full overflow-hidden">
+      <canvas id="gameCanvas" tabindex="0"></canvas>
+
+      <!-- Turn Status Pill (Top Left) -->
+      <div id="turnIndicatorPill" class="hidden absolute top-3.5 left-4 z-10 bg-white/95 backdrop-blur border border-stone-200 rounded-xl shadow-sm px-3 py-1.5 flex items-center gap-2.5 text-xs">
+        <span id="turnIndicatorDot" class="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse-subtle"></span>
+        <span id="turnIndicatorText" class="font-semibold text-zinc-800">Your Turn</span>
+        <button id="jumpLastMoveBtn" type="button" class="hidden ml-1 pl-2 border-l border-stone-200 text-blue-700 hover:text-blue-900 font-semibold">
+          Locate Move
+        </button>
+      </div>
+
+      <!-- Wordfish Review Floating Banner (Top Left during Analysis) -->
+      <div id="reviewModeBanner" class="hidden absolute top-3.5 left-4 z-10 bg-zinc-900/95 text-white backdrop-blur border border-zinc-700 rounded-xl shadow-lg px-3.5 py-2 flex items-center gap-3 text-xs">
+        <div class="flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+          <span class="font-mono font-extrabold tracking-tight text-cyan-300">WORDFISH v1.0</span>
+        </div>
+        <span class="text-zinc-400 hidden sm:inline">Engine Game Review</span>
+        <button id="exitReviewBtn" type="button" class="ml-1 px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-[11px] transition">
+          Exit Review
+        </button>
+      </div>
+
+      <!-- Active Selection Prompt Banner -->
+      <div id="selectionPrompt" class="hidden pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 z-10 bg-zinc-900/95 text-white px-4 py-2 rounded-xl shadow-lg border border-zinc-700 flex items-center gap-3 text-xs">
+        <span class="font-mono text-amber-300 font-bold" id="selectedCoordText">(0, 0)</span>
+        <span>Type <kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-600 rounded font-mono text-[11px] text-white">A–Z</kbd> to place · <kbd class="px-1.5 py-0.5 bg-zinc-800 border border-zinc-600 rounded font-mono text-[11px] text-zinc-300">ESC</kbd> to cancel</span>
+      </div>
+
+      <!-- Hidden Touch Input for Mobile Virtual Keyboards -->
+      <input id="mobileLetterInput" type="text" maxlength="1" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"
+        class="fixed -top-24 left-0 opacity-0 pointer-events-none" aria-label="Tile letter input" />
+
+      <!-- Floating Turn Toast -->
+      <div id="turnToast" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute top-16 left-1/2 -translate-x-1/2 z-10 bg-white/95 backdrop-blur border border-stone-200 shadow-md rounded-xl px-4 py-2 text-xs font-medium text-zinc-800 max-w-md text-center">
+      </div>
+
+      <!-- Bottom-Left Camera & Unbounded Zoom HUD -->
+      <div class="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-2">
+        <div class="bg-white/95 backdrop-blur border border-stone-200 rounded-xl shadow-sm px-3 py-1.5 flex items-center gap-2.5 text-xs">
+          <span class="text-zinc-400 font-mono font-semibold text-[11px]">CAM</span>
+          <span id="camCoordDisplay" class="font-mono font-semibold text-zinc-800">0, 0</span>
+          <div class="h-3.5 w-px bg-stone-200"></div>
+          <button id="originBtn" type="button" title="Smoothly glide camera to Origin (0, 0)" class="text-blue-700 hover:text-blue-950 font-semibold transition">
+            Origin (0,0)
+          </button>
+        </div>
+
+        <div class="bg-white/95 backdrop-blur border border-stone-200 rounded-xl shadow-sm p-1 flex items-center gap-1">
+          <button id="zoomOutBtn" type="button" title="Zoom Out (Hold SPACE)" class="w-7 h-7 rounded-lg hover:bg-stone-100 flex items-center justify-center font-mono font-bold text-zinc-700">−</button>
+          <span id="zoomDisplay" class="px-2 font-mono text-[11px] font-semibold text-zinc-700 min-w-[56px] text-center">100%</span>
+          <button id="zoomInBtn" type="button" title="Zoom In (Hold SHIFT)" class="w-7 h-7 rounded-lg hover:bg-stone-100 flex items-center justify-center font-mono font-bold text-zinc-700">+</button>
+        </div>
+      </div>
+
+      <!-- Bottom-Center Controls Legend -->
+      <div class="hidden xl:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-10 bg-white/90 backdrop-blur border border-stone-200/90 rounded-full px-4 py-1.5 text-[11px] text-zinc-500 items-center gap-3 shadow-sm">
+        <span><strong class="text-zinc-800 font-semibold">WASD / Drag</strong> Pan</span>
+        <span>·</span>
+        <span><strong class="text-zinc-800 font-semibold">Click + A–Z</strong> Place</span>
+        <span>·</span>
+        <span><strong class="text-zinc-800 font-semibold">SHIFT</strong> Zoom In</span>
+        <span>·</span>
+        <span><strong class="text-zinc-800 font-semibold">SPACE</strong> Zoom Out (∞)</span>
+      </div>
+
+      <!-- Mobile Ledger Drawer Toggle -->
+      <button id="toggleDrawerBtn" type="button" class="md:hidden absolute bottom-4 right-4 z-10 bg-zinc-900 text-white rounded-xl px-3.5 py-2 text-xs font-semibold shadow-md flex items-center gap-1.5">
+        <span>Ledger</span>
+        <span id="mobileBadgeCount" class="bg-white/20 px-1.5 py-0.2 rounded-full font-mono text-[10px]">0</span>
+      </button>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- RIGHT SIDEBAR: LIVE MOVE LEDGER OR WORDFISH ENGINE REVIEW PANEL     -->
+    <!-- =================================================================== -->
+    <aside id="ledgerPanel" class="fixed md:static inset-y-14 right-0 w-80 sm:w-[340px] max-w-[90vw] bg-white border-l border-stone-200 flex flex-col z-20 transform translate-x-full md:translate-x-0 transition-transform duration-200 shadow-xl md:shadow-none">
+
+      <!-- STANDARD LIVE LEDGER VIEW -->
+      <div id="liveLedgerContainer" class="flex-1 flex flex-col overflow-hidden">
+        <div class="p-3.5 border-b border-stone-200 flex items-center justify-between">
+          <div>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-800">Move &amp; Word Ledger</h2>
+            <div class="flex items-center gap-1.5 mt-0.5">
+              <span id="dictDot" class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+              <span id="dictCountLabel" class="text-[11px] text-zinc-500">Lexicon Ready</span>
+            </div>
+          </div>
+          <button id="closeDrawerBtn" type="button" class="md:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-stone-100 text-xs font-semibold">
+            Close
+          </button>
+        </div>
+
+        <!-- Dictionary Checker -->
+        <div class="p-3 bg-stone-50/70 border-b border-stone-200">
+          <div class="flex items-center gap-1.5">
+            <input id="wordLookupInput" type="text" placeholder="Inspect word in lexicon..." maxlength="24"
+              class="flex-1 bg-white border border-stone-200 rounded-lg px-2.5 py-1.5 text-xs font-mono uppercase placeholder:normal-case placeholder:font-sans text-zinc-800 focus:outline-none focus:border-blue-700" />
+            <button id="wordLookupBtn" type="button" class="px-2.5 py-1.5 bg-stone-200/80 hover:bg-stone-300/80 text-zinc-800 rounded-lg text-xs font-medium transition">
+              Check
+            </button>
+          </div>
+          <div id="wordLookupResult" class="mt-1.5 text-[11px] text-zinc-500 min-h-[16px]">
+            Verify words, palindromes, or emordnilaps.
+          </div>
+        </div>
+
+        <!-- Scoring Reference -->
+        <div class="px-3.5 py-2 bg-stone-50 border-b border-stone-200 grid grid-cols-3 gap-1.5 text-[11px]">
+          <div class="bg-white border border-stone-200/80 rounded-md px-2 py-1">
+            <div class="text-zinc-400 text-[10px]">Length &lt; 5</div>
+            <div class="font-mono font-semibold text-zinc-800">2x pts</div>
+          </div>
+          <div class="bg-white border border-stone-200/80 rounded-md px-2 py-1">
+            <div class="text-zinc-400 text-[10px]">Length ≥ 5</div>
+            <div class="font-mono font-semibold text-zinc-800">4x pts</div>
+          </div>
+          <div class="bg-white border border-stone-200/80 rounded-md px-2 py-1">
+            <div class="text-zinc-400 text-[10px]">Palindrome</div>
+            <div class="font-mono font-semibold text-amber-700">+5 pts</div>
+          </div>
+        </div>
+
+        <!-- Move Feed -->
+        <div id="moveFeed" class="flex-1 overflow-y-auto feed-scroll p-3 space-y-2.5">
+        </div>
+      </div>
+
+      <!-- WORDFISH ENGINE REVIEW PANEL (Replaces Live Ledger during Review) -->
+      <div id="wordfishPanelContainer" class="hidden flex-1 flex flex-col overflow-hidden bg-zinc-950 text-zinc-100">
+        <!-- Header -->
+        <div class="p-3.5 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/90">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-500/40 text-cyan-300 font-mono text-[10px] font-bold">WORDFISH v1.0</span>
+              <span class="text-xs font-bold text-white">Game Review</span>
+            </div>
+            <p id="wfMatchTitle" class="text-[11px] text-zinc-400 mt-0.5">Orthogonal Depth-1 Exhaustive Frontier</p>
+          </div>
+          <button id="closeReviewSidebarBtn" type="button" class="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-300">
+            Done
+          </button>
+        </div>
+
+        <!-- Accuracy & Classification Summary -->
+        <div class="p-3 border-b border-zinc-800 bg-zinc-900/50 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <div class="bg-zinc-900 border border-zinc-800 rounded-xl p-2.5">
+              <div id="wfPlayerName" class="text-[10px] font-bold uppercase tracking-wider text-blue-400 truncate">You</div>
+              <div class="flex items-baseline justify-between mt-0.5">
+                <span id="wfPlayerAccuracy" class="font-mono text-xl font-extrabold text-white">—%</span>
+                <span class="text-[10px] text-zinc-400">Accuracy</span>
+              </div>
+            </div>
+            <div id="wfOpponentAccCard" class="bg-zinc-900 border border-zinc-800 rounded-xl p-2.5">
+              <div id="wfOpponentName" class="text-[10px] font-bold uppercase tracking-wider text-amber-400 truncate">Opponent</div>
+              <div class="flex items-baseline justify-between mt-0.5">
+                <span id="wfOpponentAccuracy" class="font-mono text-xl font-extrabold text-white">—%</span>
+                <span class="text-[10px] text-zinc-400">Accuracy</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Move Tactical Commentary Card -->
+          <div id="wfCommentaryCard" class="bg-zinc-900 border border-zinc-700/80 rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span id="wfMoveBadge" class="px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-cyan-500/20 text-cyan-300">
+                START POSITION
+              </span>
+              <span id="wfMoveDelta" class="font-mono text-xs font-bold text-zinc-400">0 pts</span>
+            </div>
+            <p id="wfCommentaryText" class="text-xs text-zinc-300 leading-relaxed">
+              Use the timeline controls below to step through every move and compare against Wordfish's best engine play.
+            </p>
+            <div id="wfBestPlayBox" class="hidden pt-1.5 border-t border-zinc-800 flex items-center justify-between text-[11px]">
+              <span class="text-cyan-300 font-semibold">★ Engine Best:</span>
+              <span id="wfBestPlayDetail" class="font-mono font-bold text-white">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Move-by-Move Scrubber List -->
+        <div id="wfMoveList" class="flex-1 overflow-y-auto feed-scroll p-2.5 space-y-1.5">
+        </div>
+
+        <!-- Scrubber Transport Controls -->
+        <div class="p-3 border-t border-zinc-800 bg-zinc-900 flex items-center justify-between gap-1.5">
+          <button id="wfFirstBtn" type="button" title="Start of Game" class="flex-1 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-mono text-xs font-bold text-zinc-200 transition">|&lt;</button>
+          <button id="wfPrevBtn" type="button" title="Previous Move" class="flex-1 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-mono text-xs font-bold text-zinc-200 transition">&lt; Prev</button>
+          <button id="wfNextBtn" type="button" title="Next Move" class="flex-1 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 font-mono text-xs font-bold text-white transition">Next &gt;</button>
+          <button id="wfLastBtn" type="button" title="Final Position" class="flex-1 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 font-mono text-xs font-bold text-zinc-200 transition">&gt;|</button>
+        </div>
+      </div>
+
+    </aside>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ELABORATE ANIMATED MAIN LOBBY OVERLAY                                 -->
+  <!-- ===================================================================== -->
+  <div id="mainMenuOverlay" class="fixed inset-0 z-30 bg-zinc-950/40 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+    <div class="animate-modal-pop bg-white/98 border border-stone-200 rounded-2xl shadow-2xl max-w-4xl w-full overflow-hidden my-auto">
+
+      <!-- Top Hero Header -->
+      <div class="px-5 sm:px-7 py-5 bg-gradient-to-r from-zinc-950 via-zinc-900 to-slate-900 text-white flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-zinc-800">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-blue-600 font-mono text-[10px] font-bold tracking-wider">OPEN SOURCE EDITION</span>
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 border border-cyan-400/30 text-cyan-300 font-mono text-[10px] font-bold">WORDFISH ENGINE v1.0</span>
+            <span class="text-xs font-mono text-zinc-400 hidden sm:inline">Infinite Chess, but Wording</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black tracking-tight mt-1.5 flex items-center gap-2">
+            <span>INF<span class="text-blue-400">1</span>NITE WORDING</span>
+          </h2>
+          <p class="text-xs text-zinc-400 mt-0.5">Unbounded coordinates · Orthogonal front &amp; back · Emordnilaps &amp; Palindromes</p>
+        </div>
+
+        <!-- Active Local Profile Pill Card -->
+        <div class="flex items-center gap-3 bg-zinc-800/90 border border-zinc-700/90 rounded-xl p-2.5 sm:px-3.5">
+          <div id="lobbyAvatarBadge" class="w-10 h-10 rounded-xl bg-blue-600 text-white font-mono font-extrabold text-sm flex items-center justify-center shadow-inner shrink-0">
+            P1
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="lobbyUsernameText" class="font-bold text-sm text-white truncate max-w-[120px]">Player</span>
+              <span id="lobbyEloBadge" class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/30 font-mono text-[10px] font-bold text-amber-300">
+                1200 ELO
+              </span>
+            </div>
+            <div class="flex items-center gap-2 mt-0.5">
+              <button id="openAccountModalBtn" type="button" class="text-[11px] text-blue-300 hover:text-blue-200 font-semibold underline underline-offset-2">
+                Switch / Create Account
+              </button>
+              <span class="text-zinc-600">·</span>
+              <button id="menuRulesBtn" type="button" class="text-[11px] text-zinc-300 hover:text-white font-medium">
+                Rules
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lobby Navigation Tabs -->
+      <div class="px-5 sm:px-7 pt-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between gap-2 overflow-x-auto">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-lobbytab="play" class="lobby-tab-btn px-3.5 py-2 rounded-t-xl border-b-2 border-zinc-900 bg-white font-bold text-xs text-zinc-900">
+            Play Match
+          </button>
+          <button type="button" data-lobbytab="history" class="lobby-tab-btn px-3.5 py-2 rounded-t-xl border-b-2 border-transparent hover:bg-white/60 font-semibold text-xs text-zinc-600 flex items-center gap-1.5">
+            <span>Match History &amp; Wordfish</span>
+            <span id="historyCountBadge" class="px-1.5 py-0.2 rounded-full bg-cyan-100 text-cyan-800 font-mono text-[10px] font-bold">0</span>
+          </button>
+          <button type="button" data-lobbytab="career" class="lobby-tab-btn px-3.5 py-2 rounded-t-xl border-b-2 border-transparent hover:bg-white/60 font-semibold text-xs text-zinc-600">
+            Career Stats
+          </button>
+        </div>
+
+        <button id="resumeActiveBtn" type="button" class="hidden mb-1.5 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+          Resume Active Game →
+        </button>
+      </div>
+
+      <!-- TAB 1: PLAY MATCH CONFIGURATOR -->
+      <div id="lobbyTabPlay" class="p-5 sm:p-6">
+        <div id="menuSetupView" class="space-y-5">
+          <!-- Step 1: 4 Match Modes -->
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-zinc-500 mb-2">1. Choose Game Mode</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <button type="button" data-mode="bot" class="mode-card text-left p-3.5 rounded-xl border-2 border-zinc-900 bg-stone-50 transition">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sm text-zinc-900">Player vs Bot</span>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">AI</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-1 leading-snug">Tactical lexicon engines across 3 difficulty tiers.</p>
+              </button>
+
+              <button type="button" data-mode="matchmaking" class="mode-card text-left p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sm text-zinc-900">Ranked Queue</span>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 font-bold">ELO</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-1 leading-snug">Rated matchmaking pairing against online rivals.</p>
+              </button>
+
+              <button type="button" data-mode="local2p" class="mode-card text-left p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sm text-zinc-900">Local 2P Duel</span>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 font-bold">2P</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-1 leading-snug">Pass-and-play competitive duel on one screen.</p>
+              </button>
+
+              <button type="button" data-mode="solo" class="mode-card text-left p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition">
+                <div class="flex items-center justify-between">
+                  <span class="font-bold text-sm text-zinc-900">Solo Sandbox</span>
+                  <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-zinc-200 text-zinc-700 font-bold">∞</span>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-1 leading-snug">Endless freeform infinite grid exploration.</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Sub-Panel: Bot Difficulty -->
+          <div id="botOptionsPanel" class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5">
+            <label class="block text-xs font-bold uppercase tracking-wider text-amber-900 mb-2">Bot Engine Strength</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-difficulty="casual" class="bot-diff-btn py-2 px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-zinc-700">
+                Casual (950)
+                <span class="block text-[10px] font-normal text-zinc-500">Short 2x words</span>
+              </button>
+              <button type="button" data-difficulty="tactician" class="bot-diff-btn py-2 px-3 rounded-lg border-2 border-amber-700 bg-amber-100/80 text-xs font-bold text-amber-950">
+                Tactician (1350)
+                <span class="block text-[10px] font-normal text-amber-800">Balanced 2x &amp; 4x</span>
+              </button>
+              <button type="button" data-difficulty="grandmaster" class="bot-diff-btn py-2 px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-zinc-700">
+                Grandmaster (1850)
+                <span class="block text-[10px] font-normal text-zinc-500">Hunts 4x &amp; +5</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Dynamic Sub-Panel: Matchmaking -->
+          <div id="matchmakingOptionsPanel" class="hidden bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-bold uppercase tracking-wider text-blue-950">Ranked ELO Pairing</span>
+                <p id="mmRatingRangeText" class="text-[11px] text-blue-800 mt-0.5">Searching players rated 1050 – 1350 ELO</p>
+              </div>
+              <select id="regionSelect" class="bg-white border border-blue-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-zinc-800 focus:outline-none">
+                <option value="Global Auto">Region: Global Auto</option>
+                <option value="Asia-Pacific">Region: Asia-Pacific</option>
+                <option value="Europe">Region: Europe</option>
+                <option value="Americas">Region: Americas</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Dynamic Sub-Panel: Local 2P Name -->
+          <div id="local2pOptionsPanel" class="hidden bg-purple-50/70 border border-purple-200/80 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-950">Player 2 Handle</span>
+              <p class="text-[11px] text-purple-800 mt-0.5">Alternates turns on the same device</p>
+            </div>
+            <input id="localP2NameInput" type="text" value="Player 2" maxlength="16"
+              class="bg-white border border-purple-200 rounded-lg px-3 py-1.5 text-xs font-semibold text-zinc-800 focus:outline-none focus:border-purple-600" />
+          </div>
+
+          <!-- Step 2: Time Control (30s to 1 Hour) -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold uppercase tracking-wider text-zinc-500">2. Time Control (30s – 1 Hour)</label>
+              <span id="selectedDurationLabel" class="font-mono text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
+                05:00 (Blitz)
+              </span>
+            </div>
+
+            <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+              <button type="button" data-seconds="0" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">∞ Off</button>
+              <button type="button" data-seconds="30" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">30s</button>
+              <button type="button" data-seconds="60" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">1m</button>
+              <button type="button" data-seconds="180" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">3m</button>
+              <button type="button" data-seconds="300" class="time-preset-btn py-1.5 px-1 rounded-lg border-2 border-zinc-900 bg-zinc-900 text-white font-mono text-xs font-semibold">5m</button>
+              <button type="button" data-seconds="600" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">10m</button>
+              <button type="button" data-seconds="1800" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">30m</button>
+              <button type="button" data-seconds="3600" class="time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700">1h</button>
+            </div>
+
+            <div id="timerConfigRow" class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-stone-50 border border-stone-200 rounded-xl p-3">
+              <div class="flex-1">
+                <div class="flex justify-between text-[11px] text-zinc-500 mb-1">
+                  <span>Custom Duration (30s to 60m)</span>
+                  <span id="sliderExactTimeText" class="font-mono font-semibold text-zinc-800">05:00</span>
+                </div>
+                <input id="durationSlider" type="range" min="30" max="3600" step="30" value="300"
+                  class="w-full accent-zinc-900 cursor-pointer" />
+              </div>
+
+              <div id="clockTypeGroup" class="shrink-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-1">Clock Mode</div>
+                <div class="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-[11px]">
+                  <button type="button" data-clockmode="chess" class="clock-mode-btn px-2.5 py-1 rounded-md bg-zinc-900 text-white font-semibold">
+                    Per-Player
+                  </button>
+                  <button type="button" data-clockmode="shared" class="clock-mode-btn px-2.5 py-1 rounded-md text-zinc-600 font-medium">
+                    Shared
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Footer Launch Row -->
+          <div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-stone-200">
+            <label class="inline-flex items-center gap-2 text-xs text-zinc-600 cursor-pointer">
+              <input id="strictDictCheckbox" type="checkbox" checked class="rounded border-stone-300 text-zinc-900 focus:ring-0" />
+              <span>Strict English Lexicon Validation</span>
+            </label>
+
+            <button id="startMatchBtn" type="button" class="px-7 py-2.5 rounded-xl bg-zinc-900 hover:bg-blue-700 text-white text-xs sm:text-sm font-extrabold tracking-tight shadow-md transition-all transform hover:-translate-y-0.5">
+              Launch Match
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Matchmaking Queue Sub-View -->
+        <div id="matchmakingQueueView" class="hidden py-8 text-center space-y-5">
+          <div class="relative inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-blue-50 border border-blue-200 text-blue-700 mx-auto">
+            <span class="absolute inset-0 rounded-2xl border-2 border-blue-400 animate-ping opacity-30"></span>
+            <svg class="w-8 h-8 animate-spin" viewBox="0 0 24 24" fill="none">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+            </svg>
+          </div>
+
+          <div>
+            <h3 class="text-lg font-extrabold text-zinc-900">Pairing Rated Opponent...</h3>
+            <p id="queueMetaText" class="text-xs text-zinc-500 mt-1">Region: Global Auto · Time Control: 05:00</p>
+            <div id="queueElapsedText" class="font-mono text-base font-extrabold text-blue-700 mt-2">00:00</div>
+          </div>
+
+          <div class="flex items-center justify-center gap-3 pt-2">
+            <button id="cancelQueueBtn" type="button" class="px-4 py-2 rounded-xl border border-stone-300 text-xs font-semibold text-zinc-700 hover:bg-stone-50 transition">
+              Cancel Queue
+            </button>
+            <button id="instantMatchBtn" type="button" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold shadow-sm transition">
+              Pair Now
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MATCH HISTORY & WORDFISH REVIEW LAUNCHER -->
+      <div id="lobbyTabHistory" class="hidden p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-3">
+          <div>
+            <h3 class="text-sm font-bold text-zinc-900">Saved Matches &amp; Wordfish Analysis</h3>
+            <p class="text-xs text-zinc-500">Replay any past match on the infinite grid with full engine evaluation.</p>
+          </div>
+          <button id="clearHistoryBtn" type="button" class="text-xs text-rose-600 hover:text-rose-800 font-semibold">
+            Clear History
+          </button>
+        </div>
+        <div id="savedMatchesList" class="space-y-2.5 max-h-[320px] overflow-y-auto feed-scroll pr-1">
+        </div>
+      </div>
+
+      <!-- TAB 3: CAREER STATS -->
+      <div id="lobbyTabCareer" class="hidden p-5 sm:p-6 space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Current Rating</div>
+            <div id="careerEloVal" class="font-mono text-2xl font-black text-blue-700 mt-1">1200</div>
+          </div>
+          <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Matches / Wins</div>
+            <div id="careerRecordVal" class="font-mono text-2xl font-black text-zinc-900 mt-1">0 / 0</div>
+          </div>
+          <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Peak Move Score</div>
+            <div id="careerBestMoveVal" class="font-mono text-2xl font-black text-emerald-700 mt-1">0 pts</div>
+          </div>
+          <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Longest Word</div>
+            <div id="careerLongestWordVal" class="font-mono text-xl font-black text-zinc-900 mt-1 truncate">—</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-bold text-amber-950">Total Palindromes (+5)</span>
+            <span id="careerPalindromesVal" class="font-mono text-lg font-extrabold text-amber-800">0</span>
+          </div>
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-950">Total Emordnilaps</span>
+            <span id="careerEmordnilapsVal" class="font-mono text-lg font-extrabold text-blue-800">0</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOCAL ACCOUNT CREATION & PROFILE SWITCHER MODAL                       -->
+  <!-- ===================================================================== -->
+  <div id="accountModal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-[3px] flex items-center justify-center p-4">
+    <div class="animate-modal-pop bg-white border border-stone-200 rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+      <div class="px-5 py-4 bg-zinc-900 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-mono uppercase tracking-wider text-blue-400 font-bold">Local Browser Profile</span>
+          <h3 class="font-extrabold text-base">Player Account &amp; Identity</h3>
+        </div>
+        <button id="closeAccountModalBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-zinc-800 text-zinc-400 flex items-center justify-center font-bold">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <!-- Existing Saved Accounts Switcher -->
+        <div id="existingProfilesSection" class="hidden space-y-2">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Switch Saved Account</label>
+          <div id="savedProfilesList" class="space-y-1.5 max-h-32 overflow-y-auto feed-scroll"></div>
+          <div class="border-t border-stone-200 pt-2"></div>
+        </div>
+
+        <!-- Create New Local Account Form -->
+        <div class="space-y-3">
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Create New Local Profile</label>
+          <div>
+            <input id="newUsernameInput" type="text" placeholder="Enter player handle (e.g. OrthoGrandmaster)" maxlength="18"
+              class="w-full bg-stone-50 border border-stone-300 rounded-xl px-3.5 py-2 text-sm font-semibold text-zinc-900 focus:outline-none focus:border-blue-600" />
+          </div>
+
+          <div>
+            <span class="block text-[11px] font-medium text-zinc-500 mb-1.5">Choose Emblem &amp; Accent Color</span>
+            <div class="flex items-center justify-between gap-2">
+              <div id="avatarColorChoices" class="flex items-center gap-1.5">
+                <button type="button" data-color="#1D4ED8" class="avatar-color-btn w-7 h-7 rounded-lg bg-blue-700 ring-2 ring-offset-2 ring-zinc-900"></button>
+                <button type="button" data-color="#0F766E" class="avatar-color-btn w-7 h-7 rounded-lg bg-teal-700"></button>
+                <button type="button" data-color="#7C3AED" class="avatar-color-btn w-7 h-7 rounded-lg bg-violet-600"></button>
+                <button type="button" data-color="#B45309" class="avatar-color-btn w-7 h-7 rounded-lg bg-amber-700"></button>
+                <button type="button" data-color="#BE123C" class="avatar-color-btn w-7 h-7 rounded-lg bg-rose-700"></button>
+                <button type="button" data-color="#18181B" class="avatar-color-btn w-7 h-7 rounded-lg bg-zinc-900"></button>
+              </div>
+              <div id="avatarGlyphChoices" class="flex items-center gap-1">
+                <button type="button" data-glyph="♞" class="avatar-glyph-btn w-7 h-7 rounded-lg border-2 border-zinc-900 bg-stone-100 text-sm font-bold">♞</button>
+                <button type="button" data-glyph="✦" class="avatar-glyph-btn w-7 h-7 rounded-lg border border-stone-200 bg-white text-sm font-bold">✦</button>
+                <button type="button" data-glyph="∞" class="avatar-glyph-btn w-7 h-7 rounded-lg border border-stone-200 bg-white text-sm font-bold">∞</button>
+                <button type="button" data-glyph="⚡" class="avatar-glyph-btn w-7 h-7 rounded-lg border border-stone-200 bg-white text-sm font-bold">⚡</button>
+              </div>
+            </div>
+          </div>
+
+          <button id="createProfileBtn" type="button" class="w-full py-2.5 rounded-xl bg-zinc-900 hover:bg-blue-700 text-white text-xs font-extrabold tracking-wide transition shadow-sm">
+            Create &amp; Activate Profile (1200 ELO)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- END OF MATCH SUMMARY + WORDFISH REVIEW TRIGGER MODAL                  -->
+  <!-- ===================================================================== -->
+  <div id="matchResultModal" class="hidden fixed inset-0 z-40 bg-zinc-950/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="animate-modal-pop bg-white border border-stone-200 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+      <div id="resultBannerHeader" class="px-6 py-5 bg-zinc-900 text-white text-center relative overflow-hidden">
+        <div id="resultReasonBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 font-mono text-[10px] uppercase tracking-wider mb-1.5">
+          Time Expired
+        </div>
+        <h3 id="resultOutcomeTitle" class="text-2xl font-black tracking-tight">Victory!</h3>
+        <p id="resultOutcomeSubtitle" class="text-xs text-zinc-300 mt-1">Final points compared across the infinite grid</p>
+        <div id="resultEloDeltaPill" class="hidden mt-2 inline-block px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-mono text-xs font-bold text-emerald-300">
+          +16 ELO (1216)
+        </div>
+      </div>
+
+      <div class="p-5 sm:p-6 space-y-4">
+        <!-- Score Comparison Cards -->
+        <div id="resultComparisonGrid" class="grid grid-cols-2 gap-3">
+          <div id="resultPlayerCard" class="rounded-xl border-2 border-blue-600 bg-blue-50/50 p-3.5 text-center">
+            <div id="finalPlayerLabel" class="text-xs font-bold uppercase tracking-wider text-blue-900 truncate">You</div>
+            <div id="finalPlayerScore" class="font-mono text-3xl font-black text-zinc-900 mt-1">0</div>
+            <div id="finalPlayerWords" class="text-[11px] text-zinc-500 mt-1">0 words formed</div>
+          </div>
+
+          <div id="resultOpponentCard" class="rounded-xl border border-stone-200 bg-stone-50 p-3.5 text-center">
+            <div id="finalOpponentName" class="text-xs font-bold uppercase tracking-wider text-amber-900 truncate">Bot</div>
+            <div id="finalOpponentScore" class="font-mono text-3xl font-black text-zinc-900 mt-1">0</div>
+            <div id="finalOpponentWords" class="text-[11px] text-zinc-500 mt-1">0 words formed</div>
+          </div>
+        </div>
+
+        <!-- Match Highlights -->
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5 grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div class="text-[10px] uppercase font-semibold text-zinc-400">Best Word</div>
+            <div id="statBestWord" class="font-mono font-bold text-xs text-zinc-900 mt-0.5">—</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase font-semibold text-zinc-400">Palindromes</div>
+            <div id="statPalindromes" class="font-mono font-bold text-xs text-amber-700 mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase font-semibold text-zinc-400">Emordnilaps</div>
+            <div id="statEmordnilaps" class="font-mono font-bold text-xs text-blue-700 mt-0.5">0</div>
+          </div>
+        </div>
+
+        <!-- Primary CTA: Wordfish Game Review -->
+        <button id="launchWordfishReviewBtn" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-700 hover:from-cyan-500 hover:to-blue-600 text-white text-xs sm:text-sm font-extrabold tracking-tight shadow-md flex items-center justify-center gap-2 transition">
+          <span>★ Analyze Match with WORDFISH Engine</span>
+        </button>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button id="inspectBoardBtn" type="button" class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-zinc-700 transition">
+            Inspect Board
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="resultMenuBtn" type="button" class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-zinc-700 transition">
+              Lobby
+            </button>
+            <button id="rematchBtn" type="button" class="px-5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold shadow-sm transition">
+              Rematch
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- RULES & MECHANICS MODAL                                               -->
+  <!-- ===================================================================== -->
+  <div id="rulesModal" class="hidden fixed inset-0 z-50 bg-zinc-950/50 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="animate-modal-pop bg-white border border-stone-200 rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between">
+        <h3 class="font-bold text-base text-zinc-900">INF1NITE WORDING — Rules &amp; Wordfish Guide</h3>
+        <button id="closeRulesBtn" type="button" class="w-8 h-8 rounded-lg hover:bg-stone-100 text-zinc-500 flex items-center justify-center font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs sm:text-sm text-zinc-700 leading-relaxed max-h-[75vh] overflow-y-auto">
+        <div>
+          <h4 class="font-semibold text-zinc-900">1. True Unbounded Infinite Grid</h4>
+          <p class="text-zinc-600 mt-0.5">The grid extends infinitely across positive and negative <span class="font-mono text-xs">(x, y)</span> coordinates. Every match starts with two adjacent seed letters near <span class="font-mono text-xs">(0, 0)</span> verified not to form a word on their own.</p>
+        </div>
+        <div>
+          <h4 class="font-semibold text-zinc-900">2. Controls &amp; Unbounded Zoom</h4>
+          <ul class="space-y-1 text-zinc-600 text-xs mt-1">
+            <li>• <strong>Place Letter:</strong> Click any empty square to lock the target reticle, then type <span class="font-mono">A–Z</span>. Press <span class="font-mono">ESC</span> to cancel.</li>
+            <li>• <strong>Pan Camera:</strong> Hold <span class="font-mono font-semibold">W A S D</span> (or Arrow keys) when no tile is selected, or click-and-drag anywhere on the board.</li>
+            <li>• <strong>Infinite Zoom:</strong> Hold <span class="font-mono font-semibold">SHIFT</span> to zoom in, hold <span class="font-mono font-semibold">SPACE</span> to zoom out infinitely with smooth asymptotic deceleration.</li>
+          </ul>
+        </div>
+        <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5 space-y-1.5">
+          <h4 class="font-semibold text-zinc-900">3. Orthogonal Scoring Formula</h4>
+          <ul class="space-y-1 text-zinc-600 text-xs">
+            <li>• <strong>Horizontal &amp; Vertical Only:</strong> Reads left-to-right, right-to-left, top-to-bottom, and bottom-to-top through the newly placed tile. <strong>Diagonals never count.</strong></li>
+            <li>• <strong>Length &lt; 5:</strong> <span class="font-mono font-semibold text-zinc-900">2 × x</span> points · <strong>Length ≥ 5:</strong> <span class="font-mono font-semibold text-zinc-900">4 × x</span> points.</li>
+            <li>• <strong>Emordnilaps:</strong> Scored as separate words (e.g., <span class="font-mono">ON</span> + <span class="font-mono">NO</span> = <span class="font-mono">4 + 4 = 8</span> pts).</li>
+            <li>• <strong>Palindromes:</strong> Words reading identically front &amp; back earn <strong>+5 bonus</strong>.</li>
+          </ul>
+        </div>
+        <div class="bg-cyan-50/70 border border-cyan-200 rounded-xl p-3.5">
+          <h4 class="font-semibold text-cyan-950">4. Wordfish v1.0 Engine Review</h4>
+          <p class="text-cyan-900 text-xs mt-0.5">After any match (or from Match History), launch <strong>Wordfish</strong> to inspect every move's accuracy, evaluation swing, and cyan ghost overlays showing the optimal play on the infinite grid.</p>
+        </div>
+      </div>
+      <div class="px-5 py-3 bg-stone-50 border-t border-stone-200 flex justify-end">
+        <button id="gotItRulesBtn" type="button" class="px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold hover:bg-zinc-800 transition">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * INF1NITE WORDING v3.0 — Open Source Architecture
+     * Modules:
+     *  1. LexiconService: Instant embedded dictionary + background full English Set merge.
+     *  2. WordRuleEngine: Orthogonal run scanner, 2x/4x scoring, +5 palindromes, dual emordnilaps.
+     *  3. InfiniteBoardState: Sparse Map<"x,y", Tile> with spring spawn timestamps & word cascade metadata.
+     *  4. AccountStorageService: localStorage profiles, ELO rating updates, career stats, and replayable match archives.
+     *  5. WordfishAnalyzerEngine: Stockfish-style move-by-move evaluator, accuracy calculator, move classifier
+     *     (!! Brilliant, ★ Best, ! Excellent, ✓ Good, ?! Inaccuracy, ? Mistake, ?? Blunder), and ghost tile overlays.
+     *  6. BotEngine: Multi-tier frontier AI.
+     *  7. InfiniteWordingApp: Orchestrates canvas rendering, particle/shockwave/beam animations, lobby, clocks, and review mode.
+     */
+
+    // =========================================================================
+    // 1. LEXICON SERVICE
+    // =========================================================================
+    const CORE_WORDS_RAW = `
+      AA AB AD AE AG AH AI AL AM AN AR AS AT AW AX AY BA BE BI BO BY DA DE DO ED EF EH EL EM EN ER ES ET EX FA FE GO HA HE HI HM HO ID IF IN IS IT JO KA KI LA LI LO MA ME MI MM MO MU MY NA NE NO NU OD OE OF OH OI OM ON OP OR OS OW OX OY PA PE PI QI RE SH SI SO TA TI TO UH UM UN UP US UT WE WO XI XU YA YE YO ZA
+      ACE ACT ADD AGE AGO AHA AID AIM AIR ALE ALL AND ANT ANY APE ARC ARE ARK ARM ART ASH ASK ATE AWE AXE BAD BAG BAN BAR BAT BAY BED BEE BEG BET BIB BID BIG BIN BIT BOA BOB BOG BOO BOW BOX BOY BUD BUG BUN BUS BUT BUY CAB CAN CAP CAR CAT COB COD COG COP COT COW CRY CUB CUP CUT DAB DAD DAM DAY DEN DEW DID DIG DIM DIP DOG DOT DRY DUB DUG DYE EAR EAT EEL EGG EGO ELF ELK ELM END ERA ERE EVE EWE EYE FAN FAR FAT FED FEE FEW FIG FIN FIT FIX FLY FOE FOG FOR FOX FRY FUN FUR GAG GAP GAS GEL GEM GET GIG GIN GOD GOT GUM GUN GUT GUY GYM HAD HAM HAS HAT HAY HEM HEN HER HID HIM HIP HIS HIT HOG HOP HOT HOW HUB HUG HUM HUT ICE ICY ILL IMP INK INN ION IRE IVY JAM JAR JAW JET JIG JOB JOG JOY JUG KEY KID KIN KIT LAB LAP LAW LAY LED LEG LET LID LIP LIT LOG LOT LOW MAD MAN MAP MAT MEN MET MIX MOB MOM MOP MUD MUG NAP NET NEW NIL NOD NOR NOT NOW NUN NUT OAK OAR OAT ODD OFF OIL OLD ONE OPT ORB ORE OUR OUT OWL OWN PAD PAL PAN PAT PAW PAY PEA PEN PEP PET PIE PIG PIN PIT POD POP POT PRO PRY PUB PUN PUP PUT RAG RAM RAN RAP RAT RAW RAY RED RIB RID RIG RIM RIP ROB ROD ROT ROW RUB RUG RUN RYE SAD SAG SAP SAT SAW SAY SEA SEE SET SEW SHE SHY SIN SIP SIR SIS SIT SIX SKI SKY SLY SOB SOD SON SOW SPA SPY SUM SUN TAB TAG TAN TAP TAR TAT TAX TEA TEN THE TIE TIN TIP TOE TON TOO TOP TOT TOW TOY TRY TUB TUG TWO URN USE VAN VET VIA VOW WAR WAX WAY WEB WED WET WHO WHY WIG WIN WIT WOE WON WOO WOW YAK YAM YAP YAW YES YET YOU ZAP ZEN ZIP ZOO
+      ABLE ACID AGED ALSO AREA ARMY AWAY BABY BACK BALL BAND BANK BASE BATH BEAR BEAT BEEN BELL BELT BEST BILL BIRD BLOW BLUE BOAT BODY BOND BONE BOOK BOOM BORN BOTH BURN BUSY CALL CALM CAME CAMP CARD CARE CASE CASH CAST CELL CHAT CHIP CITY CLUB COAL COAT CODE COLD COME COOK COOL COPE COPY CORE COST CREW CROP DARK DATA DATE DAWN DEAD DEAL DEAR DEBT DEEP DEED DEER DENY DESK DIAL DIET DOOM DOOR DOWN DRAW DREW DROP DRUG DUAL DUCK DUST DUTY EACH EARN EAST EASY EDGE EDIT ELSE EMIT EVEN EVER EVIL EXIT FACE FACT FAIL FAIR FALL FARM FAST FEAR FEED FEEL FEET FELL FELT FILE FILL FILM FIND FINE FIRE FIRM FISH FIVE FLAT FLOW FOOD FOOT FORD FORM FORT FOUR FREE FROM FUEL FULL FUND GAIN GAME GATE GAVE GEAR GIFT GIRL GIVE GLAD GOAL GOES GOLD GONE GOOD GRAY GREW GROW GULF HAIR HALF HALL HAND HANG HARD HARM HATE HAVE HEAD HEAR HEAT HELD HELL HELP HERE HERO HIGH HILL HIRE HOLD HOLE HOLY HOME HOPE HOST HOUR HUGE HUNG HUNT HURT IDEA INCH INTO IRON ITEM JOIN JUMP JUST KEEP KEEL KEPT KILL KIND KING KNEE KNEW KNOW LACK LADY LAID LAKE LAND LANE LAST LATE LEAD LEEK LEFT LESS LIFE LIFT LIKE LINE LINK LIST LIVE LOAD LOAN LOCK LONG LOOK LOOM LOOP LOOT LORD LOSE LOSS LOST LOVE LUCK MADE MAIL MAIN MAKE MALE MANY MARK MASS MEAT MEET MENU MILE MILK MIND MINE MISS MODE MOOD MOON MORE MOST MOVE MUCH MUST NAME NAPS NEAR NECK NEED NETS NEWS NEXT NICE NINE NONE NOON NOSE NOTE OKAY ONCE ONLY ONTO OPEN ORAL OVER PACE PACK PAGE PAID PAIN PAIR PALM PANS PARK PART PASS PAST PATH PEAK PEEK PEEL PEER PETS PICK PINK PIPE PLAN PLAY PLOT PLUG PLUS POEM POET POLL POOL POOR PORT POST POTS PULL PURE PUSH RACE RAIL RAIN RANK RARE RATE RATS READ REAL REAR REED RELY RENT REST RICE RICH RIDE RING RISE RISK ROAD ROCK ROLE ROLL ROOF ROOM ROOT ROSE RULE RUSH SAFE SAID SAKE SALE SALT SAME SAND SAVE SEAT SEED SEEK SEEM SEEN SELF SELL SEND SENT SHIP SHOP SHOT SHOW SHUT SICK SIDE SIGN SILK SING SITE SIZE SKIN SLIP SLOW SNAP SNOW SOFT SOIL SOLD SOLE SOME SONG SOON SORT SOUL SPAN SPIT SPOT STAB STAR STAY STEP STOP SUCH SUIT SURE TABS TALE TALK TALL TANK TAPE TASK TEAM TEEM TELL TEND TERM TEST TEXT THAT THEM THEN THEY THIN THIS THUS TIDE TILL TIME TINY TIPS TOLD TOLL TONE TOOK TOOL TOPS TOUR TOWN TRAP TREE TRIP TRUE TUBE TURN TWIN TYPE UNIT UPON USED USER VARY VAST VERY VICE VIEW VOTE WAGE WAIT WAKE WALK WALL WANT WARD WARM WASH WAVE WAYS WEAK WEAR WEEK WELL WENT WERE WEST WHAT WHEN WHOM WIDE WIFE WILD WILL WIND WINE WING WIRE WISE WISH WITH WOLF WOOD WORD WORE WORK YARD YEAH YEAR YOUR ZERO ZONE
+      ABOVE ABUSE ACTOR ACUTE ADMIT ADOPT ADULT AFTER AGAIN AGENT AGREE AHEAD ALARM ALBUM ALERT ALIEN ALIGN ALIKE ALIVE ALLOW ALONE ALONG ALTER ANGEL ANGER ANGLE ANGRY APART APPLE APPLY ARENA ARGUE ARISE ARRAY ASIDE ASSET AUDIO AUDIT AVOID AWARD AWARE BADLY BAKER BASES BASIC BASIS BEACH BEGAN BEGIN BEGUN BEING BELOW BENCH BILLY BIRTH BLACK BLAME BLIND BLOCK BLOOD BOARD BOOST BOOTH BOUND BRAIN BRAND BREAD BREAK BREED BRIEF BRING BROAD BROKE BROWN BUILD BUILT BUYER CABLE CALIF CARRY CATCH CAUSE CHAIN CHAIR CHART CHASE CHEAP CHECK CHEST CHIEF CHILD CHINA CHOSE CIVIC CIVIL CLAIM CLASS CLEAN CLEAR CLICK CLOCK CLOSE COACH COAST COULD COUNT COURT COVER CRAFT CRASH CREAM CRIME CROSS CROWD CROWN CURVE CYCLE DAILY DANCE DATED DEALT DEATH DEBUT DELAY DEPTH DOING DOUBT DOZEN DRAFT DRAMA DRAWN DREAM DRESS DRILL DRINK DRIVE DROVE DYING EAGER EARLY EARTH EIGHT ELITE EMPTY ENEMY ENJOY ENTER ENTRY EQUAL ERROR EVENT EVERY EXACT EXIST EXTRA FAITH FALSE FAULT FIBER FIELD FIFTH FIFTY FIGHT FINAL FIRST FIXED FLASH FLEET FLOOR FLUID FOCUS FORCE FORTH FORTY FORUM FOUND FRAME FRESH FRONT FRUIT FULLY FUNNY GIANT GIVEN GLASS GLOBE GOING GRACE GRADE GRAND GRANT GRASS GREAT GREEN GROSS GROUP GROWN GUARD GUESS GUEST GUIDE HAPPY HARRY HEART HEAVY HENCE HENRY HORSE HOTEL HOUSE HUMAN IDEAL IMAGE INDEX INNER INPUT ISSUE JAPAN JIMMY JOINT JONES JUDGE KAYAK KNOWN LABEL LARGE LASER LATER LAUGH LAYER LEARN LEASE LEAST LEAVE LEGAL LEVEL LEWIS LIGHT LIMIT LINKS LIVES LOCAL LOGIC LOOSE LOWER LUCKY LUNCH LYING MADAM MAGIC MAJOR MAKER MARCH MARIA MATCH MAYBE MAYOR MEANT MEDIA METAL MIGHT MINOR MINUS MINIM MIXED MODEL MONEY MONTH MORAL MOTOR MOUNT MOUSE MOUTH MOVIE MUSIC NEEDS NEVER NEWLY NIGHT NOISE NORTH NOTED NOVEL NURSE OCCUR OCEAN OFFER OFTEN ORDER OTHER OUGHT PAINT PANEL PAPER PARTY PEACE PETER PHASE PHONE PHOTO PIECE PILOT PITCH PLACE PLAIN PLANE PLANT PLATE POINT POUND POWER PRESS PRICE PRIDE PRIME PRINT PRIOR PRIZE PROOF PROUD PROVE QUEEN QUICK QUIET QUITE RADAR RADIO RAISE RANGE RAPID RATIO REACH READY REFER RIGHT RIVAL RIVER ROBIN ROGER ROMAN ROUGH ROUND ROUTE ROYAL RURAL SCALE SCENE SCOPE SCORE SENSE SERVE SEVEN SHALL SHAPE SHARE SHARP SHEET SHELF SHELL SHIFT SHIRT SHOCK SHOOT SHORT SHOWN SIGHT SINCE SIXTH SIXTY SIZED SKILL SLEEP SLIDE SMALL SMART SMILE SMITH SMOKE SOLID SOLOS SOLVE SORRY SOUND SOUTH SPACE SPARE SPEAK SPEED SPEND SPENT SPLIT SPOKE SPORT STAFF STAGE STAKE STAND START STATE STATS STEAM STEEL STICK STILL STOCK STONE STOOD STORE STORM STORY STRIP STUCK STUDY STUFF STYLE SUGAR SUITE SUPER SWEET TABLE TAKEN TASTE TAXES TEACH TEETH TENET TERRY TEXAS THANK THEFT THEIR THEME THERE THESE THICK THING THINK THIRD THOSE THREE THREW THROW TIGHT TIMES TIRED TITLE TODAY TOPIC TOTAL TOUCH TOUGH TOWER TRACK TRADE TRAIN TREAT TREND TRIAL TRIED TRIES TRUCK TRULY TRUST TRUTH TWICE UNDER UNDUE UNION UNITY UNTIL UPPER UPSET URBAN USAGE USUAL VALID VALUE VIDEO VIRUS VISIT VITAL VOICE WASTE WATCH WATER WHEEL WHERE WHICH WHILE WHITE WHOLE WHOSE WOMAN WOMEN WORLD WORRY WORSE WORST WORTH WOULD WOUND WRITE WRONG WROTE YIELD YOUNG YOUTH
+      ACTION ACTIVE ACTUAL ADVICE AFFECT AFFORD AGENCY ALMOST ALWAYS AMOUNT ANIMAL ANNUAL ANSWER ANYONE APPEAL APPEAR AROUND ARRIVE ARTIST ASPECT ASSESS ASSIST ASSUME ATTACK ATTEND AUTHOR AVENUE BACKED BARELY BATTLE BEAUTY BECAME BECOME BEFORE BEHALF BEHIND BELIEF BELONG BETTER BEYOND BISHOP BORDER BOTTLE BOTTOM BRANCH BREATH BRIDGE BRIGHT BROKEN BUDGET BURDEN BUREAU BUTTON CAMERA CANCER CANNOT CARBON CAREER CASTLE CASUAL CAUGHT CENTER CENTRE CHANCE CHANGE CHARGE CHOICE CHOOSE CHOSEN CHURCH CIRCLE CLIENT CLOSED CLOSER COFFEE COLUMN COMBAT COMING COMMON COMPLY COPPER CORNER COSTLY COUNTY COUPLE COURSE COVERS CREATE CREDIT CRISIS CUSTOM DAMAGE DANGER DEALER DEBATE DECADE DECIDE DEFEAT DEFEND DEFINE DEGREE DEMAND DEPEND DEPUTY DESERT DESIGN DESIRE DETAIL DETECT DEVICE DIAPER DIFFER DINNER DIRECT DOCTOR DOLLAR DOMAIN DOUBLE DRAWER DRIVEN DRIVER DURING EASILY EATING EDITOR EFFECT EFFORT EIGHTH EITHER ELEVEN EMERGE EMPIRE EMPLOY ENABLE ENDING ENERGY ENGAGE ENGINE ENOUGH ENSURE ENTIRE ENTITY EQUITY ESCAPE ESTATE ETHNIC EXCEED EXCEPT EXCESS EXPAND EXPECT EXPERT EXPORT EXTEND EXTENT FABRIC FACING FACTOR FAILED FAIRLY FALLEN FAMILY FAMOUS FATHER FELLOW FEMALE FIGURE FILING FINGER FINISH FISCAL FLIGHT FOLLOW FORCED FOREST FORGET FORMAL FORMAT FORMER FOSTER FOUGHT FOURTH FRENCH FRIEND FUTURE GARDEN GATHER GENDER GERMAN GLOBAL GOLDEN GROUND GROWTH GUILTY HANDED HANDLE HAPPEN HARDLY HEADED HEALTH HEIGHT HIDDEN HOLDER HONEST IMPACT IMPORT INCOME INDEED INJURY INSIDE INTEND INTENT INVEST ISLAND ITSELF JERSEY JOSEPH JUNIOR KILLED LABOUR LATEST LATTER LAUNCH LAWYER LEADER LEAGUE LEAVES LEGACY LENGTH LESSON LETTER LIGHTS LIKELY LINKED LIQUID LISTEN LITTLE LIVING LOSING LUCAS LUXURY MAINLY MAKING MANAGE MANNER MANUAL MARGIN MARINE MARKED MARKET MASTER MATTER MATURE MEDIUM MEMBER MEMORY MENTAL MERELY MERGER METHOD MIDDLE MILLER MINING MINUTE MIRROR MOBILE MODERN MODEST MODULE MOMENT MORRIS MOSTLY MOTHER MOTION MOVING MURDER MUSEUM MUTUAL MYSELF NARROW NATION NATIVE NATURE NEARBY NEITHER NIGHTS NOBODY NORMAL NOTICE NOTION NUMBER OBJECT OBTAIN OFFICE OFFSET ONLINE OPTION ORANGE ORIGIN OUTPUT OXFORD PACKED PALACE PARENT PARTLY PATENT PEOPLE PERIOD PERMIT PERSON PHRASE PICKED PLANET PLAYER PLEASE PLENTY POCKET POLICE POLICY PREFER PRETTY PRINCE PRISON PROFIT PROPER PROVEN PUBLIC PURSUE RAISED RANDOM RARELY RATHER RATING READER REALLY REASON RECALL RECENT RECORD REDUCE REFORM REGARD REGIME REGION RELATE RELIEF REMAIN REMOTE REMOVE REPAIR REPEAT REPLACE REPORT REPAID RESCUE RESULT RETURN REVEAL REVIEW REWARD RIDING RISING ROBUST RULING SAFETY SALARY SAMPLE SAVING SAYING SCHEME SCHOOL SCREEN SEARCH SEASON SECOND SECRET SECTOR SECURE SEEING SELECT SELLER SENIOR SERIES SERVER SETTLE SEVERE SEXUAL SHOULD SIGNAL SIGNED SILENT SILVER SIMPLE SIMPLY SINGLE SISTER SLIGHT SMOOTH SOCIAL SOLELY SOUGHT SOURCE SOVIET SPEECH SPIRIT SPOKEN SPREAD SPRING SQUARE STABLE STATUS STEADY STOLEN STRAIN STREAM STREET STRESS STRICT STRIKE STRING STRONG STRUCK STUDIO SUBMIT SUDDEN SUFFER SUMMER SUMMIT SUPPLY SURELY SURVEY SWITCH SYMBOL SYSTEM TAKING TALENT TARGET TAUGHT TENANT TENDER THANKS THEORY THIRTY THOUGH THREAT THROWN TICKET TIMBER TISSUE TOWARD TRAVEL TREATY TRYING TWELVE TWENTY UNABLE UNIQUE UNITED UNLESS UNLIKE UPDATE USEFUL VALLEY VARIED VENDOR VERSUS VICTIM VISION VISUAL VOLUME WALKER WEALTH WEEKLY WEIGHT WHOLLY WINDOW WINNER WINTER WITHIN WONDER WORKER WRIGHT WRITER YELLOW
+      DESSERTS STRESSED REWARDED WOLVES STARE RATES TEARS SLATE LEAST STEAL TALES REINS RESIN RINSE SIREN PARTS TRAPS STRAP ELVIS EVILS VEILS NOTES TONES ONSET ENLIST TINSEL INLETS ROTOR LEVELER RACECAR CIVICS
+    `;
+
+    class LexiconService {
+      constructor() {
+        this.words = new Set();
+        this.isFullLoaded = false;
+        this.strictMode = true;
+        this._loadCore();
+      }
+
+      _loadCore() {
+        const tokens = CORE_WORDS_RAW.trim().split(/\s+/);
+        for (const t of tokens) {
+          const clean = t.trim().toUpperCase();
+          if (clean.length >= 2 && /^[A-Z]+$/.test(clean)) {
+            this.words.add(clean);
+          }
+        }
+      }
+
+      has(word) {
+        const clean = word.toUpperCase();
+        if (clean.length < 2) return false;
+        if (!this.strictMode) return true;
+        return this.words.has(clean);
+      }
+
+      hasStrict(word) {
+        return this.words.has(word.toUpperCase());
+      }
+
+      get size() {
+        return this.words.size;
+      }
+
+      async enrichInBackground(onComplete) {
+        const sources = [
+          'https://raw.githubusercontent.com/dolph/dictionary/master/enable1.txt',
+          'https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt'
+        ];
+        for (const url of sources) {
+          try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 7000);
+            const res = await fetch(url, { signal: controller.signal });
+            clearTimeout(timeoutId);
+            if (!res.ok) continue;
+
+            const text = await res.text();
+            const lines = text.split(/\r?\n/);
+            for (let i = 0; i < lines.length; i++) {
+              const w = lines[i].trim().toUpperCase();
+              if (w.length >= 2 && w.length <= 20 && /^[A-Z]+$/.test(w)) {
+                this.words.add(w);
+              }
+            }
+            this.isFullLoaded = true;
+            if (typeof onComplete === 'function') onComplete(this.words.size, true);
+            return;
+          } catch (_) {}
+        }
+        if (typeof onComplete === 'function') onComplete(this.words.size, false);
+      }
+    }
+
+    // =========================================================================
+    // 2. WORD DETECTION & SCORING ENGINE
+    // =========================================================================
+    class WordRuleEngine {
+      constructor(lexicon) {
+        this.lexicon = lexicon;
+      }
+
+      isPalindrome(word) {
+        if (word.length < 2) return false;
+        let l = 0, r = word.length - 1;
+        while (l < r) {
+          if (word[l] !== word[r]) return false;
+          l++;
+          r--;
+        }
+        return true;
+      }
+
+      scoreSingleWord(word, isEmordnilapPair = false) {
+        const len = word.length;
+        const multiplier = len < 5 ? 2 : 4;
+        const basePoints = len * multiplier;
+        const palindrome = this.isPalindrome(word);
+        const palindromeBonus = palindrome ? 5 : 0;
+        return {
+          word,
+          length: len,
+          multiplier,
+          basePoints,
+          isPalindrome: palindrome,
+          palindromeBonus,
+          isEmordnilap: isEmordnilapPair,
+          totalPoints: basePoints + palindromeBonus
+        };
+      }
+
+      evaluatePlacement(boardMap, x, y, letter) {
+        const tempMap = new Map(boardMap);
+        tempMap.set(`${x},${y}`, { letter });
+
+        const horizontalRun = this._extractContiguousRun(tempMap, x, y, 1, 0);
+        const verticalRun = this._extractContiguousRun(tempMap, x, y, 0, 1);
+
+        const scoredEntries = [];
+        this._evaluateAxisRun(horizontalRun, 'H', scoredEntries);
+        this._evaluateAxisRun(verticalRun, 'V', scoredEntries);
+
+        const totalScore = scoredEntries.reduce((acc, item) => acc + item.totalPoints, 0);
+        return {
+          placed: { x, y, letter },
+          words: scoredEntries,
+          totalScore
+        };
+      }
+
+      _extractContiguousRun(boardMap, originX, originY, dx, dy) {
+        let startX = originX;
+        let startY = originY;
+        while (boardMap.has(`${startX - dx},${startY - dy}`)) {
+          startX -= dx;
+          startY -= dy;
+        }
+
+        const cells = [];
+        let cx = startX;
+        let cy = startY;
+        let targetIndex = -1;
+        while (boardMap.has(`${cx},${cy}`)) {
+          const tile = boardMap.get(`${cx},${cy}`);
+          if (cx === originX && cy === originY) {
+            targetIndex = cells.length;
+          }
+          cells.push({ x: cx, y: cy, letter: tile.letter });
+          cx += dx;
+          cy += dy;
+        }
+        return { cells, targetIndex };
+      }
+
+      _evaluateAxisRun(run, axis, outResults) {
+        const { cells, targetIndex } = run;
+        if (cells.length < 2 || targetIndex === -1) return;
+
+        for (let i = 0; i <= targetIndex; i++) {
+          for (let j = targetIndex; j < cells.length; j++) {
+            const spanLen = j - i + 1;
+            if (spanLen < 2) continue;
+
+            const spanCells = cells.slice(i, j + 1);
+            const forwardWord = spanCells.map(c => c.letter).join('');
+            const backwardWord = forwardWord.split('').reverse().join('');
+
+            const forwardValid = this.lexicon.has(forwardWord);
+            const backwardValid = this.lexicon.has(backwardWord);
+
+            if (!forwardValid && !backwardValid) continue;
+
+            if (forwardWord === backwardWord && forwardValid) {
+              const scored = this.scoreSingleWord(forwardWord, false);
+              outResults.push({
+                ...scored,
+                axis,
+                direction: axis === 'H' ? 'L→R / R→L' : 'T→B / B→T',
+                cells: spanCells
+              });
+            } else {
+              const isEmordnilapPair = forwardValid && backwardValid;
+              if (forwardValid) {
+                const scoredFwd = this.scoreSingleWord(forwardWord, isEmordnilapPair);
+                outResults.push({
+                  ...scoredFwd,
+                  axis,
+                  direction: axis === 'H' ? 'L→R' : 'T→B',
+                  cells: spanCells
+                });
+              }
+              if (backwardValid) {
+                const scoredBwd = this.scoreSingleWord(backwardWord, isEmordnilapPair);
+                outResults.push({
+                  ...scoredBwd,
+                  axis,
+                  direction: axis === 'H' ? 'R→L' : 'B→T',
+                  cells: [...spanCells].reverse()
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 3. INFINITE BOARD STATE
+    // =========================================================================
+    class InfiniteBoardState {
+      constructor(lexicon, ruleEngine) {
+        this.lexicon = lexicon;
+        this.ruleEngine = ruleEngine;
+        this.tiles = new Map(); // "x,y" -> { x, y, letter, owner, moveIndex, spawnedAt, highlightUntil }
+        this.scores = { player: 0, opponent: 0 };
+        this.wordCounts = { player: 0, opponent: 0 };
+        this.moveHistory = [];
+        this.seedInfo = null;
+        this.lastPlacedCoord = null;
+      }
+
+      key(x, y) {
+        return `${x},${y}`;
+      }
+
+      hasTile(x, y) {
+        return this.tiles.has(this.key(x, y));
+      }
+
+      getTile(x, y) {
+        return this.tiles.get(this.key(x, y)) || null;
+      }
+
+      initMatch() {
+        this.tiles.clear();
+        this.scores = { player: 0, opponent: 0 };
+        this.wordCounts = { player: 0, opponent: 0 };
+        this.moveHistory = [];
+        this.lastPlacedCoord = null;
+
+        const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        let firstLetter = 'Q';
+        let secondLetter = 'Z';
+
+        for (let attempt = 0; attempt < 300; attempt++) {
+          const a = alphabet[Math.floor(Math.random() * alphabet.length)];
+          const b = alphabet[Math.floor(Math.random() * alphabet.length)];
+          if (!this.lexicon.hasStrict(a + b) && !this.lexicon.hasStrict(b + a)) {
+            firstLetter = a;
+            secondLetter = b;
+            break;
+          }
+        }
+
+        const horizontalSeed = Math.random() < 0.5;
+        const p1 = { x: 0, y: 0 };
+        const p2 = horizontalSeed ? { x: 1, y: 0 } : { x: 0, y: 1 };
+        const now = performance.now();
+
+        this.tiles.set(this.key(p1.x, p1.y), {
+          x: p1.x,
+          y: p1.y,
+          letter: firstLetter,
+          owner: 'seed',
+          moveIndex: 0,
+          spawnedAt: now,
+          highlightUntil: 0
+        });
+
+        this.tiles.set(this.key(p2.x, p2.y), {
+          x: p2.x,
+          y: p2.y,
+          letter: secondLetter,
+          owner: 'seed',
+          moveIndex: 0,
+          spawnedAt: now + 90,
+          highlightUntil: 0
+        });
+
+        this.seedInfo = { p1, firstLetter, p2, secondLetter };
+        return this.seedInfo;
+      }
+
+      placeLetter(x, y, rawLetter, owner = 'player') {
+        const letter = rawLetter.toUpperCase();
+        if (!/^[A-Z]$/.test(letter)) return null;
+        if (this.hasTile(x, y)) return null;
+
+        const evaluation = this.ruleEngine.evaluatePlacement(this.tiles, x, y, letter);
+        const moveIndex = this.moveHistory.length + 1;
+        const now = performance.now();
+
+        this.tiles.set(this.key(x, y), {
+          x,
+          y,
+          letter,
+          owner,
+          moveIndex,
+          spawnedAt: now,
+          highlightUntil: now + 1800
+        });
+
+        for (const w of evaluation.words) {
+          for (const c of w.cells) {
+            const tile = this.getTile(c.x, c.y);
+            if (tile) tile.highlightUntil = now + 2400;
+          }
+        }
+
+        this.scores[owner] += evaluation.totalScore;
+        this.wordCounts[owner] += evaluation.words.length;
+        this.lastPlacedCoord = { x, y, owner };
+
+        const record = {
+          moveIndex,
+          owner,
+          x,
+          y,
+          letter,
+          words: evaluation.words,
+          pointsEarned: evaluation.totalScore,
+          timestamp: Date.now()
+        };
+        this.moveHistory.unshift(record);
+        return record;
+      }
+
+      getSummaryStats() {
+        let bestWord = null;
+        let highestSingleMove = 0;
+        let palindromes = 0;
+        let emordnilaps = 0;
+
+        for (const move of this.moveHistory) {
+          if (move.owner === 'player' && move.pointsEarned > highestSingleMove) {
+            highestSingleMove = move.pointsEarned;
+          }
+          for (const w of move.words) {
+            if (!bestWord || w.totalPoints > bestWord.totalPoints) {
+              bestWord = w;
+            }
+            if (w.isPalindrome) palindromes++;
+            if (w.isEmordnilap) emordnilaps++;
+          }
+        }
+        return {
+          bestWord,
+          highestSingleMove,
+          palindromes,
+          emordnilaps: Math.floor(emordnilaps / 2)
+        };
+      }
+    }
+
+    // =========================================================================
+    // 4. LOCAL ACCOUNT & PERSISTENT MATCH ARCHIVE SERVICE
+    // =========================================================================
+    class AccountStorageService {
+      constructor() {
+        this.STORAGE_KEY = 'inf1nite_wording_accounts_v1';
+        this.state = this._load();
+      }
+
+      _load() {
+        try {
+          const raw = localStorage.getItem(this.STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+              return parsed;
+            }
+          }
+        } catch (_) {}
+
+        const defaultProfile = this._buildProfile('GuestStrategist', '#1D4ED8', '♞');
+        const initial = {
+          activeProfileId: defaultProfile.id,
+          profiles: [defaultProfile],
+          hasCustomAccount: false
+        };
+        this._save(initial);
+        return initial;
+      }
+
+      _save(nextState = this.state) {
+        this.state = nextState;
+        try {
+          localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.state));
+        } catch (_) {}
+      }
+
+      _buildProfile(username, color, glyph) {
+        return {
+          id: 'prof_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          username: username.trim() || 'Player',
+          color: color || '#1D4ED8',
+          glyph: glyph || '♞',
+          elo: 1200,
+          stats: {
+            matches: 0,
+            wins: 0,
+            peakMoveScore: 0,
+            longestWord: '',
+            palindromes: 0,
+            emordnilaps: 0
+          },
+          matchArchives: [] // Stores full replayable seed + moves for Wordfish Review
+        };
+      }
+
+      getActiveProfile() {
+        return this.state.profiles.find(p => p.id === this.state.activeProfileId) || this.state.profiles[0];
+      }
+
+      getAllProfiles() {
+        return this.state.profiles;
+      }
+
+      createProfile(username, color, glyph) {
+        const cleanName = username.trim().replace(/[^a-zA-Z0-9_\- ]/g, '').slice(0, 18);
+        if (!cleanName) return null;
+        const prof = this._buildProfile(cleanName, color, glyph);
+        this.state.profiles.unshift(prof);
+        this.state.activeProfileId = prof.id;
+        this.state.hasCustomAccount = true;
+        this._save();
+        return prof;
+      }
+
+      switchProfile(profileId) {
+        const exists = this.state.profiles.find(p => p.id === profileId);
+        if (!exists) return null;
+        this.state.activeProfileId = profileId;
+        this._save();
+        return exists;
+      }
+
+      recordCompletedMatch(archiveEntry, matchStats, outcome, isRated) {
+        const prof = this.getActiveProfile();
+        if (!prof) return { eloDelta: 0, newElo: 1200 };
+
+        prof.stats.matches += 1;
+        if (outcome === 'win') prof.stats.wins += 1;
+        if (matchStats.highestSingleMove > prof.stats.peakMoveScore) {
+          prof.stats.peakMoveScore = matchStats.highestSingleMove;
+        }
+        if (matchStats.bestWord && matchStats.bestWord.word.length >= prof.stats.longestWord.length) {
+          prof.stats.longestWord = matchStats.bestWord.word;
+        }
+        prof.stats.palindromes += matchStats.palindromes;
+        prof.stats.emordnilaps += matchStats.emordnilaps;
+
+        let eloDelta = 0;
+        if (isRated) {
+          if (outcome === 'win') eloDelta = 16;
+          else if (outcome === 'loss') eloDelta = -14;
+          else eloDelta = 2;
+          prof.elo = Math.max(400, prof.elo + eloDelta);
+        }
+
+        prof.matchArchives.unshift(archiveEntry);
+        if (prof.matchArchives.length > 25) {
+          prof.matchArchives.length = 25;
+        }
+
+        this._save();
+        return { eloDelta, newElo: prof.elo };
+      }
+
+      clearArchives() {
+        const prof = this.getActiveProfile();
+        if (prof) {
+          prof.matchArchives = [];
+          this._save();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. WORDFISH v1.0 — STOCKFISH-STYLE GAME REVIEW & EVALUATION ENGINE
+    // =========================================================================
+    class WordfishAnalyzerEngine {
+      constructor(ruleEngine) {
+        this.ruleEngine = ruleEngine;
+        this.alphabet = 'ETAOINSHRDLCUMWFGYPBVKJXQZ'.split('');
+      }
+
+      /**
+       * Exhaustively evaluates every frontier square & letter A-Z on a given board snapshot
+       * to find Wordfish's #1 optimal orthogonal play.
+       */
+      findBestEngineMove(boardMap) {
+        const frontier = new Map();
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+        for (const tile of boardMap.values()) {
+          for (const [dx, dy] of dirs) {
+            const nx = tile.x + dx;
+            const ny = tile.y + dy;
+            const k = `${nx},${ny}`;
+            if (!boardMap.has(k)) {
+              frontier.set(k, { x: nx, y: ny });
+            }
+          }
+        }
+
+        let frontierCells = Array.from(frontier.values());
+        if (frontierCells.length === 0) frontierCells = [{ x: 0, y: 0 }];
+        if (frontierCells.length > 65) {
+          frontierCells = frontierCells.slice(0, 65);
+        }
+
+        let best = { x: frontierCells[0].x, y: frontierCells[0].y, letter: 'E', score: 0, words: [] };
+
+        for (const cell of frontierCells) {
+          for (const letter of this.alphabet) {
+            const evalRes = this.ruleEngine.evaluatePlacement(boardMap, cell.x, cell.y, letter);
+            if (evalRes.totalScore > best.score) {
+              best = {
+                x: cell.x,
+                y: cell.y,
+                letter,
+                score: evalRes.totalScore,
+                words: evalRes.words
+              };
+            }
+          }
+        }
+        return best;
+      }
+
+      /**
+       * Reconstructs the entire match from seed state and evaluates every ply.
+       */
+      analyzeFullMatch(archive) {
+        const simMap = new Map();
+        const { seedInfo, movesChronological, playerName, opponentName, mode } = archive;
+
+        simMap.set(`${seedInfo.p1.x},${seedInfo.p1.y}`, {
+          x: seedInfo.p1.x,
+          y: seedInfo.p1.y,
+          letter: seedInfo.firstLetter,
+          owner: 'seed'
+        });
+        simMap.set(`${seedInfo.p2.x},${seedInfo.p2.y}`, {
+          x: seedInfo.p2.x,
+          y: seedInfo.p2.y,
+          letter: seedInfo.secondLetter,
+          owner: 'seed'
+        });
+
+        const frames = [
+          {
+            ply: 0,
+            boardSnapshot: new Map(simMap),
+            move: null,
+            bestEngineMove: this.findBestEngineMove(simMap),
+            classification: null,
+            playerCumScore: 0,
+            opponentCumScore: 0,
+            commentary: `Opening seed pair ${seedInfo.firstLetter}–${seedInfo.secondLetter} at origin (0,0).`
+          }
+        ];
+
+        let pScore = 0;
+        let oScore = 0;
+        let pAccSum = 0;
+        let pMovesCount = 0;
+        let oAccSum = 0;
+        let oMovesCount = 0;
+
+        for (let i = 0; i < movesChronological.length; i++) {
+          const m = movesChronological[i];
+          const bestEngineMove = this.findBestEngineMove(simMap);
+          const actualEval = this.ruleEngine.evaluatePlacement(simMap, m.x, m.y, m.letter);
+          const actualPts = actualEval.totalScore;
+          const bestPts = bestEngineMove.score;
+          const pointLoss = Math.max(0, bestPts - actualPts);
+
+          // Move Accuracy (0 - 100%)
+          let moveAcc = 100;
+          if (bestPts > 0) {
+            moveAcc = Math.max(0, Math.min(100, Math.round((actualPts / bestPts) * 100)));
+          }
+
+          if (m.owner === 'player') {
+            pScore += actualPts;
+            pAccSum += moveAcc;
+            pMovesCount++;
+          } else {
+            oScore += actualPts;
+            oAccSum += moveAcc;
+            oMovesCount++;
+          }
+
+          // Classify move like Stockfish / Chess.com Game Review
+          const hasPalOrEmord = actualEval.words.some(w => w.isPalindrome || w.isEmordnilap);
+          let classification = { symbol: '✓', label: 'Good', color: 'text-emerald-300', bg: 'bg-emerald-500/20' };
+
+          if (bestPts === 0 && actualPts === 0) {
+            classification = { symbol: '✓', label: 'Setup Move', color: 'text-zinc-300', bg: 'bg-zinc-700/60' };
+          } else if (actualPts >= bestPts && actualPts >= 16 && hasPalOrEmord) {
+            classification = { symbol: '!!', label: 'Brilliant', color: 'text-cyan-300', bg: 'bg-cyan-500/25' };
+          } else if (actualPts >= bestPts) {
+            classification = { symbol: '★', label: 'Best Move', color: 'text-emerald-300', bg: 'bg-emerald-500/25' };
+          } else if (pointLoss <= 3) {
+            classification = { symbol: '!', label: 'Excellent', color: 'text-teal-300', bg: 'bg-teal-500/20' };
+          } else if (pointLoss <= 7) {
+            classification = { symbol: '✓', label: 'Good', color: 'text-lime-300', bg: 'bg-lime-500/20' };
+          } else if (pointLoss <= 12) {
+            classification = { symbol: '?!', label: 'Inaccuracy', color: 'text-amber-300', bg: 'bg-amber-500/20' };
+          } else if (pointLoss <= 18) {
+            classification = { symbol: '?', label: 'Mistake', color: 'text-orange-300', bg: 'bg-orange-500/25' };
+          } else {
+            classification = { symbol: '??', label: 'Blunder', color: 'text-rose-300', bg: 'bg-rose-500/25' };
+          }
+
+          const actorName = m.owner === 'player' ? playerName : opponentName;
+          const formedStr = actualEval.words.length > 0
+            ? actualEval.words.map(w => `${w.word} (+${w.totalPoints})`).join(', ')
+            : 'no valid words';
+
+          let commentary = `${actorName} played '${m.letter}' at (${m.x}, ${m.y}) for +${actualPts} pts (${formedStr}). `;
+          if (pointLoss === 0 && bestPts > 0) {
+            commentary += `Top engine choice!`;
+          } else if (pointLoss > 0 && bestEngineMove.words.length > 0) {
+            const topWord = bestEngineMove.words[0];
+            commentary += `Wordfish preferred '${bestEngineMove.letter}' at (${bestEngineMove.x}, ${bestEngineMove.y}) forming ${topWord.word} for +${bestPts} pts (−${pointLoss} pt swing).`;
+          }
+
+          // Commit tile to simulation map
+          simMap.set(`${m.x},${m.y}`, {
+            x: m.x,
+            y: m.y,
+            letter: m.letter,
+            owner: m.owner
+          });
+
+          frames.push({
+            ply: i + 1,
+            boardSnapshot: new Map(simMap),
+            move: { ...m, words: actualEval.words, pointsEarned: actualPts },
+            bestEngineMove,
+            classification,
+            playerCumScore: pScore,
+            opponentCumScore: oScore,
+            commentary
+          });
+        }
+
+        return {
+          archive,
+          frames,
+          playerAccuracy: pMovesCount > 0 ? Math.round(pAccSum / pMovesCount) : 100,
+          opponentAccuracy: oMovesCount > 0 ? Math.round(oAccSum / oMovesCount) : 100
+        };
+      }
+    }
+
+    // =========================================================================
+    // 6. BOT ENGINE
+    // =========================================================================
+    class BotEngine {
+      constructor(ruleEngine) {
+        this.ruleEngine = ruleEngine;
+        this.commonLetters = 'ETAOINSHRDLCUMWFGYPBVKJXQZ'.split('');
+      }
+
+      computeBestMove(boardState, difficulty = 'tactician') {
+        const frontier = new Map();
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+        for (const tile of boardState.tiles.values()) {
+          for (const [dx, dy] of dirs) {
+            const nx = tile.x + dx;
+            const ny = tile.y + dy;
+            const k = `${nx},${ny}`;
+            if (!boardState.tiles.has(k)) {
+              frontier.set(k, { x: nx, y: ny });
+            }
+          }
+        }
+
+        let frontierCells = Array.from(frontier.values());
+        if (frontierCells.length === 0) frontierCells = [{ x: 0, y: 0 }];
+        if (frontierCells.length > 48) {
+          frontierCells.sort(() => Math.random() - 0.5);
+          frontierCells = frontierCells.slice(0, 48);
+        }
+
+        const lettersToTest = difficulty === 'casual'
+          ? this.commonLetters.slice(0, 14)
+          : this.commonLetters;
+
+        const candidates = [];
+
+        for (const cell of frontierCells) {
+          for (const letter of lettersToTest) {
+            const evalRes = this.ruleEngine.evaluatePlacement(boardState.tiles, cell.x, cell.y, letter);
+            if (evalRes.totalScore > 0) {
+              let heuristic = evalRes.totalScore;
+              for (const w of evalRes.words) {
+                if (w.length >= 5) heuristic += 6;
+                if (w.isPalindrome) heuristic += 5;
+                if (w.isEmordnilap) heuristic += 4;
+              }
+              candidates.push({
+                x: cell.x,
+                y: cell.y,
+                letter,
+                score: evalRes.totalScore,
+                heuristic
+              });
+            }
+          }
+        }
+
+        if (candidates.length === 0) {
+          const fallbackCell = frontierCells[Math.floor(Math.random() * frontierCells.length)];
+          const vowelPool = ['A', 'E', 'I', 'O', 'U', 'S', 'T', 'R', 'N'];
+          return {
+            x: fallbackCell.x,
+            y: fallbackCell.y,
+            letter: vowelPool[Math.floor(Math.random() * vowelPool.length)]
+          };
+        }
+
+        candidates.sort((a, b) => b.heuristic - a.heuristic);
+
+        if (difficulty === 'grandmaster') return candidates[0];
+        if (difficulty === 'tactician') {
+          const topSlice = candidates.slice(0, Math.min(4, candidates.length));
+          return topSlice[Math.floor(Math.random() * topSlice.length)];
+        }
+        const lowerStart = Math.floor(candidates.length * 0.45);
+        const casualPool = candidates.slice(lowerStart);
+        return casualPool[Math.floor(Math.random() * casualPool.length)];
+      }
+    }
+
+    // =========================================================================
+    // 7. MAIN APPLICATION CONTROLLER & ANIMATION ENGINE
+    // =========================================================================
+    class InfiniteWordingApp {
+      constructor() {
+        this.canvas = document.getElementById('gameCanvas');
+        this.ctx = this.canvas.getContext('2d');
+
+        this.lexicon = new LexiconService();
+        this.ruleEngine = new WordRuleEngine(this.lexicon);
+        this.board = new InfiniteBoardState(this.lexicon, this.ruleEngine);
+        this.bot = new BotEngine(this.ruleEngine);
+        this.accounts = new AccountStorageService();
+        this.wordfish = new WordfishAnalyzerEngine(this.ruleEngine);
+
+        // Smooth Spring Camera & Unbounded Asymptotic Zoom
+        this.camX = 0.5;
+        this.camY = 0.5;
+        this.targetCamX = null;
+        this.targetCamY = null;
+        this.baseTileSize = 56;
+        this.tileSize = 56;
+        this.maxTileSize = 160;
+
+        // Input State
+        this.selectedCell = null;
+        this.hoveredCell = null;
+        this.keysDown = new Set();
+
+        this.isPointerDown = false;
+        this.isDragging = false;
+        this.dragStartScreen = { x: 0, y: 0 };
+        this.dragStartCam = { x: 0, y: 0 };
+        this.dragThresholdPx = 5;
+
+        // Rich Animation Queues
+        this.shockwaves = [];      // Expanding radial rings on tile drop
+        this.wordBeams = [];       // Sequential golden/emerald/cyan light cascades across formed words
+        this.particles = [];       // Sparkle & confetti bursts
+        this.floatingPopups = [];  // Score & special callout pills
+
+        // Lobby Configuration State
+        this.menuConfig = {
+          mode: 'bot',           // 'bot' | 'matchmaking' | 'local2p' | 'solo'
+          difficulty: 'tactician',
+          durationSeconds: 300,
+          clockMode: 'chess',
+          region: 'Global Auto'
+        };
+
+        this.selectedAvatarColor = '#1D4ED8';
+        this.selectedAvatarGlyph = '♞';
+
+        // Active Match State
+        this.matchState = {
+          active: false,
+          ended: false,
+          mode: 'bot',
+          opponentName: 'Bot (Tactician)',
+          turn: 'player',
+          timed: true,
+          clockMode: 'chess',
+          playerTimeLeft: 300,
+          opponentTimeLeft: 300,
+          sharedTimeLeft: 300,
+          botTimerId: null
+        };
+
+        // Wordfish Review State
+        this.reviewState = {
+          active: false,
+          analysis: null,
+          currentPly: 0
+        };
+
+        this.queueTimerId = null;
+        this.queueElapsed = 0;
+        this.lastFrameTime = performance.now();
+        this.toastTimeout = null;
+
+        this._bindAccountUI();
+        this._bindMenuUI();
+        this._bindWordfishUI();
+        this._bindHUDUI();
+        this._bindGlobalInput();
+        this._handleResize();
+
+        this._syncProfileUI();
+        this.board.initMatch();
+        this._seedAmbientPreviewTiles();
+
+        // Prompt local account creation on first visit if user hasn't customized their profile
+        if (!this.accounts.state.hasCustomAccount) {
+          setTimeout(() => {
+            document.getElementById('accountModal').classList.remove('hidden');
+            document.getElementById('newUsernameInput').focus();
+          }, 350);
+        }
+
+        this.lexicon.enrichInBackground((count, full) => {
+          const label = document.getElementById('dictCountLabel');
+          const dot = document.getElementById('dictDot');
+          if (label) {
+            label.textContent = full
+              ? `${count.toLocaleString()} Words Loaded`
+              : `${count.toLocaleString()} Core Words`;
+          }
+          if (dot && full) {
+            dot.classList.remove('bg-emerald-600');
+            dot.classList.add('bg-blue-700');
+          }
+        });
+
+        requestAnimationFrame((t) => this._loop(t));
+      }
+
+      _seedAmbientPreviewTiles() {
+        const now = performance.now();
+        const demo = [
+          { x: -1, y: 0, l: 'W', o: 'player' },
+          { x: 0, y: 0, l: 'O', o: 'seed' },
+          { x: 1, y: 0, l: 'R', o: 'seed' },
+          { x: 2, y: 0, l: 'D', o: 'opponent' },
+          { x: 1, y: -1, l: 'A', o: 'player' },
+          { x: 1, y: 1, l: 'T', o: 'opponent' },
+          { x: 1, y: 2, l: 'S', o: 'player' },
+          { x: 2, y: -1, l: 'R', o: 'player' },
+          { x: 3, y: -1, l: 'T', o: 'opponent' }
+        ];
+        this.board.tiles.clear();
+        demo.forEach((d, idx) => {
+          this.board.tiles.set(`${d.x},${d.y}`, {
+            x: d.x,
+            y: d.y,
+            letter: d.l,
+            owner: d.o,
+            moveIndex: idx,
+            spawnedAt: now - 1000,
+            highlightUntil: 0
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // Account & Profile Management
+      // -----------------------------------------------------------------------
+      _bindAccountUI() {
+        const modal = document.getElementById('accountModal');
+        const openModal = () => {
+          this._renderSavedProfilesList();
+          modal.classList.remove('hidden');
+          document.getElementById('newUsernameInput').focus();
+        };
+        const closeModal = () => modal.classList.add('hidden');
+
+        document.getElementById('openAccountModalBtn').addEventListener('click', openModal);
+        document.getElementById('headerProfileBtn').addEventListener('click', openModal);
+        document.getElementById('closeAccountModalBtn').addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        // Color swatches
+        const colorBtns = document.querySelectorAll('.avatar-color-btn');
+        colorBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.selectedAvatarColor = btn.dataset.color;
+            colorBtns.forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-zinc-900'));
+            btn.classList.add('ring-2', 'ring-offset-2', 'ring-zinc-900');
+          });
+        });
+
+        // Glyph swatches
+        const glyphBtns = document.querySelectorAll('.avatar-glyph-btn');
+        glyphBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.selectedAvatarGlyph = btn.dataset.glyph;
+            glyphBtns.forEach(b => {
+              b.className = 'avatar-glyph-btn w-7 h-7 rounded-lg border border-stone-200 bg-white text-sm font-bold';
+            });
+            btn.className = 'avatar-glyph-btn w-7 h-7 rounded-lg border-2 border-zinc-900 bg-stone-100 text-sm font-bold';
+          });
+        });
+
+        const handleCreate = () => {
+          const input = document.getElementById('newUsernameInput');
+          const created = this.accounts.createProfile(input.value, this.selectedAvatarColor, this.selectedAvatarGlyph);
+          if (!created) {
+            this.showToast('Please enter a valid player username.');
+            return;
+          }
+          input.value = '';
+          this._syncProfileUI();
+          closeModal();
+          this.showToast(`Welcome, ${created.username}! Local profile created.`);
+        };
+
+        document.getElementById('createProfileBtn').addEventListener('click', handleCreate);
+        document.getElementById('newUsernameInput').addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') handleCreate();
+        });
+      }
+
+      _renderSavedProfilesList() {
+        const profiles = this.accounts.getAllProfiles();
+        const active = this.accounts.getActiveProfile();
+        const section = document.getElementById('existingProfilesSection');
+        const list = document.getElementById('savedProfilesList');
+
+        if (profiles.length <= 1 && !this.accounts.state.hasCustomAccount) {
+          section.classList.add('hidden');
+          return;
+        }
+        section.classList.remove('hidden');
+
+        list.innerHTML = profiles.map(p => {
+          const isCurrent = p.id === active.id;
+          return `
+            <button type="button" data-switchid="${p.id}" class="switch-profile-btn w-full flex items-center justify-between px-3 py-2 rounded-xl border ${isCurrent ? 'border-blue-600 bg-blue-50/70' : 'border-stone-200 bg-white hover:bg-stone-50'} transition text-left">
+              <div class="flex items-center gap-2.5">
+                <span class="w-7 h-7 rounded-lg text-white font-mono font-bold text-xs flex items-center justify-center" style="background:${p.color}">${p.glyph}</span>
+                <div>
+                  <div class="text-xs font-bold text-zinc-900">${p.username}</div>
+                  <div class="text-[10px] text-zinc-500">${p.stats.matches} matches · ${p.stats.wins} wins</div>
+                </div>
+              </div>
+              <span class="font-mono text-xs font-bold text-zinc-700">${p.elo} ELO</span>
+            </button>
+          `;
+        }).join('');
+
+        list.querySelectorAll('.switch-profile-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.accounts.switchProfile(btn.dataset.switchid);
+            this._syncProfileUI();
+            document.getElementById('accountModal').classList.add('hidden');
+          });
+        });
+      }
+
+      _syncProfileUI() {
+        const prof = this.accounts.getActiveProfile();
+        if (!prof) return;
+
+        // Top HUD
+        const hudAv = document.getElementById('hudPlayerAvatar');
+        hudAv.textContent = prof.glyph;
+        hudAv.style.backgroundColor = prof.color;
+        document.getElementById('playerNameLabel').textContent = prof.username;
+        document.getElementById('hudPlayerElo').textContent = prof.elo;
+        document.getElementById('headerProfileName').textContent = prof.username;
+        document.getElementById('headerProfileDot').style.backgroundColor = prof.color;
+
+        // Lobby Profile Card
+        const lobbyAv = document.getElementById('lobbyAvatarBadge');
+        lobbyAv.textContent = prof.glyph;
+        lobbyAv.style.backgroundColor = prof.color;
+        document.getElementById('lobbyUsernameText').textContent = prof.username;
+        document.getElementById('lobbyEloBadge').textContent = `${prof.elo} ELO`;
+        document.getElementById('mmRatingRangeText').textContent = `Searching players rated ${Math.max(400, prof.elo - 150)} – ${prof.elo + 150} ELO`;
+
+        // Career Stats Tab
+        document.getElementById('careerEloVal').textContent = prof.elo;
+        document.getElementById('careerRecordVal').textContent = `${prof.stats.matches} / ${prof.stats.wins}`;
+        document.getElementById('careerBestMoveVal').textContent = `${prof.stats.peakMoveScore} pts`;
+        document.getElementById('careerLongestWordVal').textContent = prof.stats.longestWord || '—';
+        document.getElementById('careerPalindromesVal').textContent = prof.stats.palindromes;
+        document.getElementById('careerEmordnilapsVal').textContent = prof.stats.emordnilaps;
+
+        // Match History Tab
+        document.getElementById('historyCountBadge').textContent = prof.matchArchives.length;
+        this._renderMatchArchivesList();
+      }
+
+      _renderMatchArchivesList() {
+        const prof = this.accounts.getActiveProfile();
+        const container = document.getElementById('savedMatchesList');
+        if (!prof || prof.matchArchives.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-xs text-zinc-500">
+              No completed matches archived yet. Finish a game to unlock <strong>Wordfish v1.0</strong> engine analysis!
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = prof.matchArchives.map((arch, idx) => {
+          const dateStr = new Date(arch.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+          const badgeColor = arch.outcome === 'win'
+            ? 'bg-emerald-100 text-emerald-800'
+            : arch.outcome === 'loss'
+            ? 'bg-rose-100 text-rose-800'
+            : 'bg-zinc-200 text-zinc-800';
+
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl border border-stone-200 bg-white hover:border-cyan-400 transition">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold uppercase ${badgeColor}">${arch.outcome}</span>
+                  <span class="font-bold text-xs text-zinc-900 truncate">vs ${arch.opponentName}</span>
+                  <span class="text-[10px] text-zinc-400">${dateStr}</span>
+                </div>
+                <div class="text-[11px] font-mono text-zinc-600 mt-1">
+                  Score: <strong>${arch.playerScore}</strong> – ${arch.opponentScore} · ${arch.movesChronological.length} moves
+                </div>
+              </div>
+              <button type="button" data-archiveidx="${idx}" class="review-archive-btn shrink-0 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-cyan-700 text-white text-[11px] font-bold transition">
+                Wordfish Review
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.review-archive-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.dataset.archiveidx, 10);
+            const arch = prof.matchArchives[idx];
+            if (arch) this.launchWordfishReview(arch);
+          });
+        });
+      }
+
+      // -----------------------------------------------------------------------
+      // Coordinate Transforms & Unbounded Asymptotic Zoom
+      // -----------------------------------------------------------------------
+      worldToScreen(wx, wy) {
+        const size = this.tileSize;
+        const rect = this.canvas.getBoundingClientRect();
+        return {
+          x: (wx - this.camX) * size + rect.width / 2,
+          y: (wy - this.camY) * size + rect.height / 2
+        };
+      }
+
+      screenToWorldCell(sx, sy) {
+        const size = this.tileSize;
+        const rect = this.canvas.getBoundingClientRect();
+        const wx = (sx - rect.width / 2) / size + this.camX;
+        const wy = (sy - rect.height / 2) / size + this.camY;
+        return {
+          x: Math.floor(wx),
+          y: Math.floor(wy)
+        };
+      }
+
+      smoothPanTo(wx, wy) {
+        this.targetCamX = wx;
+        this.targetCamY = wy;
+      }
+
+      applyZoomFactor(rawDelta, anchorScreenX = null, anchorScreenY = null) {
+        const rect = this.canvas.getBoundingClientRect();
+        const sx = anchorScreenX !== null ? anchorScreenX : rect.width / 2;
+        const sy = anchorScreenY !== null ? anchorScreenY : rect.height / 2;
+
+        const oldSize = this.tileSize;
+        const wxBefore = (sx - rect.width / 2) / oldSize + this.camX;
+        const wyBefore = (sy - rect.height / 2) / oldSize + this.camY;
+
+        let effectiveDelta = rawDelta;
+        if (rawDelta < 0 && oldSize < 28) {
+          const damping = Math.max(0.08, oldSize / 28);
+          effectiveDelta = rawDelta * damping;
+        }
+
+        const scale = Math.exp(effectiveDelta);
+        const nextSize = Math.min(this.maxTileSize, oldSize * scale);
+        if (nextSize <= 1e-6) return;
+
+        this.tileSize = nextSize;
+        this.camX = wxBefore - (sx - rect.width / 2) / this.tileSize;
+        this.camY = wyBefore - (sy - rect.height / 2) / this.tileSize;
+        this._updateCamHUD();
+      }
+
+      formatZoomPercent() {
+        const pct = (this.tileSize / this.baseTileSize) * 100;
+        if (pct >= 10) return `${Math.round(pct)}%`;
+        if (pct >= 1) return `${pct.toFixed(1)}%`;
+        if (pct >= 0.01) return `${pct.toFixed(2)}%`;
+        return `${pct.toExponential(1)}%`;
+      }
+
+      formatClock(totalSeconds) {
+        const clamped = Math.max(0, Math.ceil(totalSeconds));
+        const hrs = Math.floor(clamped / 3600);
+        const mins = Math.floor((clamped % 3600) / 60);
+        const secs = clamped % 60;
+        if (hrs > 0) {
+          return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      // -----------------------------------------------------------------------
+      // Lobby, Matchmaking & Match Lifecycle
+      // -----------------------------------------------------------------------
+      _bindMenuUI() {
+        // Lobby Tabs
+        const tabBtns = document.querySelectorAll('.lobby-tab-btn');
+        const tabViews = {
+          play: document.getElementById('lobbyTabPlay'),
+          history: document.getElementById('lobbyTabHistory'),
+          career: document.getElementById('lobbyTabCareer')
+        };
+
+        tabBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.lobbytab;
+            tabBtns.forEach(b => {
+              const active = b.dataset.lobbytab === target;
+              b.className = active
+                ? 'lobby-tab-btn px-3.5 py-2 rounded-t-xl border-b-2 border-zinc-900 bg-white font-bold text-xs text-zinc-900 flex items-center gap-1.5'
+                : 'lobby-tab-btn px-3.5 py-2 rounded-t-xl border-b-2 border-transparent hover:bg-white/60 font-semibold text-xs text-zinc-600 flex items-center gap-1.5';
+            });
+            Object.entries(tabViews).forEach(([k, el]) => {
+              el.classList.toggle('hidden', k !== target);
+            });
+          });
+        });
+
+        document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+          this.accounts.clearArchives();
+          this._syncProfileUI();
+        });
+
+        // Mode Cards
+        const modeCards = document.querySelectorAll('.mode-card');
+        const botPanel = document.getElementById('botOptionsPanel');
+        const mmPanel = document.getElementById('matchmakingOptionsPanel');
+        const local2pPanel = document.getElementById('local2pOptionsPanel');
+        const clockTypeGroup = document.getElementById('clockTypeGroup');
+
+        const updateModeCards = () => {
+          modeCards.forEach(card => {
+            const isSelected = card.dataset.mode === this.menuConfig.mode;
+            card.className = isSelected
+              ? 'mode-card text-left p-3.5 rounded-xl border-2 border-zinc-900 bg-stone-50 transition'
+              : 'mode-card text-left p-3.5 rounded-xl border border-stone-200 bg-white hover:border-stone-300 transition';
+          });
+
+          botPanel.classList.toggle('hidden', this.menuConfig.mode !== 'bot');
+          mmPanel.classList.toggle('hidden', this.menuConfig.mode !== 'matchmaking');
+          local2pPanel.classList.toggle('hidden', this.menuConfig.mode !== 'local2p');
+          clockTypeGroup.classList.toggle('hidden', this.menuConfig.mode === 'solo');
+
+          if (this.menuConfig.mode !== 'solo' && this.menuConfig.durationSeconds === 0) {
+            this._setMenuDuration(300);
+          }
+        };
+
+        modeCards.forEach(card => {
+          card.addEventListener('click', () => {
+            this.menuConfig.mode = card.dataset.mode;
+            updateModeCards();
+          });
+        });
+
+        // Bot Difficulty
+        const diffBtns = document.querySelectorAll('.bot-diff-btn');
+        diffBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.menuConfig.difficulty = btn.dataset.difficulty;
+            diffBtns.forEach(b => {
+              const active = b.dataset.difficulty === this.menuConfig.difficulty;
+              b.className = active
+                ? 'bot-diff-btn py-2 px-3 rounded-lg border-2 border-amber-700 bg-amber-100/80 text-xs font-bold text-amber-950'
+                : 'bot-diff-btn py-2 px-3 rounded-lg border border-stone-200 bg-white text-xs font-semibold text-zinc-700';
+            });
+          });
+        });
+
+        document.getElementById('regionSelect').addEventListener('change', (e) => {
+          this.menuConfig.region = e.target.value;
+        });
+
+        // Time Presets & Slider
+        document.querySelectorAll('.time-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this._setMenuDuration(parseInt(btn.dataset.seconds, 10));
+          });
+        });
+
+        document.getElementById('durationSlider').addEventListener('input', (e) => {
+          this._setMenuDuration(parseInt(e.target.value, 10));
+        });
+
+        const clockBtns = document.querySelectorAll('.clock-mode-btn');
+        clockBtns.forEach(btn => {
+          btn.addEventListener('click', () => {
+            this.menuConfig.clockMode = btn.dataset.clockmode;
+            clockBtns.forEach(b => {
+              const active = b.dataset.clockmode === this.menuConfig.clockMode;
+              b.className = active
+                ? 'clock-mode-btn px-2.5 py-1 rounded-md bg-zinc-900 text-white font-semibold'
+                : 'clock-mode-btn px-2.5 py-1 rounded-md text-zinc-600 font-medium';
+            });
+          });
+        });
+
+        document.getElementById('strictDictCheckbox').addEventListener('change', (e) => {
+          this.lexicon.strictMode = e.target.checked;
+        });
+
+        document.getElementById('startMatchBtn').addEventListener('click', () => {
+          if (this.menuConfig.mode === 'matchmaking') {
+            this._beginMatchmakingQueue();
+          } else {
+            this.launchConfiguredMatch();
+          }
+        });
+
+        document.getElementById('resumeActiveBtn').addEventListener('click', () => {
+          document.getElementById('mainMenuOverlay').classList.add('hidden');
+          this.canvas.focus();
+        });
+
+        document.getElementById('cancelQueueBtn').addEventListener('click', () => {
+          this._stopMatchmakingQueue();
+        });
+
+        document.getElementById('instantMatchBtn').addEventListener('click', () => {
+          this._stopMatchmakingQueue();
+          const prof = this.accounts.getActiveProfile();
+          const rivalElo = Math.max(600, prof.elo + Math.floor(Math.random() * 140 - 70));
+          this.launchConfiguredMatch({
+            opponentName: `${this._generateRivalHandle()} (${rivalElo})`
+          });
+        });
+      }
+
+      _setMenuDuration(seconds) {
+        this.menuConfig.durationSeconds = seconds;
+        const timerRow = document.getElementById('timerConfigRow');
+        const label = document.getElementById('selectedDurationLabel');
+        const slider = document.getElementById('durationSlider');
+        const exactText = document.getElementById('sliderExactTimeText');
+
+        document.querySelectorAll('.time-preset-btn').forEach(btn => {
+          const s = parseInt(btn.dataset.seconds, 10);
+          const active = s === seconds;
+          btn.className = active
+            ? 'time-preset-btn py-1.5 px-1 rounded-lg border-2 border-zinc-900 bg-zinc-900 text-white font-mono text-xs font-semibold'
+            : 'time-preset-btn py-1.5 px-1 rounded-lg border border-stone-200 bg-white hover:bg-stone-50 font-mono text-xs font-semibold text-zinc-700';
+        });
+
+        if (seconds === 0) {
+          timerRow.classList.add('hidden');
+          label.textContent = 'Endless (No Timer)';
+        } else {
+          timerRow.classList.remove('hidden');
+          slider.value = seconds;
+          exactText.textContent = this.formatClock(seconds);
+
+          let tag = 'Rapid';
+          if (seconds <= 60) tag = 'Bullet';
+          else if (seconds <= 300) tag = 'Blitz';
+          else if (seconds >= 1800) tag = 'Classical';
+          label.textContent = `${this.formatClock(seconds)} (${tag})`;
+        }
+      }
+
+      _generateRivalHandle() {
+        const prefixes = ['Lexi', 'Ortho', 'Grid', 'Voweled', 'Cipher', 'Syntax', 'Palin', 'Vector', 'Arcane', 'Kilo'];
+        const suffixes = ['Knight', 'Smith', 'Mind', 'Walker', 'Craft', 'Sage', 'Scout', 'Flux', 'Pulse', 'Zero'];
+        return `${prefixes[Math.floor(Math.random() * prefixes.length)]}${suffixes[Math.floor(Math.random() * suffixes.length)]}_${Math.floor(10 + Math.random() * 89)}`;
+      }
+
+      _beginMatchmakingQueue() {
+        document.getElementById('menuSetupView').classList.add('hidden');
+        document.getElementById('matchmakingQueueView').classList.remove('hidden');
+
+        this.queueElapsed = 0;
+        const durText = this.menuConfig.durationSeconds > 0
+          ? this.formatClock(this.menuConfig.durationSeconds)
+          : '05:00';
+        document.getElementById('queueMetaText').textContent =
+          `Region: ${this.menuConfig.region} · Time Control: ${durText}`;
+        document.getElementById('queueElapsedText').textContent = '00:00';
+
+        const matchDelaySec = 2 + Math.floor(Math.random() * 2);
+        this.queueTimerId = setInterval(() => {
+          this.queueElapsed++;
+          document.getElementById('queueElapsedText').textContent = this.formatClock(this.queueElapsed);
+          if (this.queueElapsed >= matchDelaySec) {
+            this._stopMatchmakingQueue();
+            const prof = this.accounts.getActiveProfile();
+            const rivalElo = Math.max(600, prof.elo + Math.floor(Math.random() * 140 - 70));
+            this.launchConfiguredMatch({
+              opponentName: `${this._generateRivalHandle()} (${rivalElo})`
+            });
+          }
+        }, 1000);
+      }
+
+      _stopMatchmakingQueue() {
+        if (this.queueTimerId) {
+          clearInterval(this.queueTimerId);
+          this.queueTimerId = null;
+        }
+        document.getElementById('matchmakingQueueView').classList.add('hidden');
+        document.getElementById('menuSetupView').classList.remove('hidden');
+      }
+
+      launchConfiguredMatch(matchmakingMeta = null) {
+        this._exitWordfishReview(false);
+        if (this.matchState.botTimerId) {
+          clearTimeout(this.matchState.botTimerId);
+          this.matchState.botTimerId = null;
+        }
+
+        const mode = this.menuConfig.mode;
+        const duration = this.menuConfig.durationSeconds;
+        const timed = duration > 0;
+        const isCompetitive = mode !== 'solo';
+
+        let opponentName = 'Bot';
+        let oppAvatar = 'AI';
+        if (mode === 'bot') {
+          const cap = this.menuConfig.difficulty.charAt(0).toUpperCase() + this.menuConfig.difficulty.slice(1);
+          opponentName = `Bot (${cap})`;
+          oppAvatar = 'AI';
+        } else if (mode === 'matchmaking') {
+          opponentName = matchmakingMeta ? matchmakingMeta.opponentName : this._generateRivalHandle();
+          oppAvatar = 'VS';
+        } else if (mode === 'local2p') {
+          opponentName = (document.getElementById('localP2NameInput').value || 'Player 2').trim();
+          oppAvatar = 'P2';
+        }
+
+        this.matchState = {
+          active: true,
+          ended: false,
+          mode,
+          opponentName,
+          turn: 'player',
+          timed,
+          clockMode: isCompetitive ? this.menuConfig.clockMode : 'shared',
+          playerTimeLeft: duration,
+          opponentTimeLeft: duration,
+          sharedTimeLeft: duration,
+          botTimerId: null
+        };
+
+        const seed = this.board.initMatch();
+        this.shockwaves = [];
+        this.wordBeams = [];
+        this.particles = [];
+        this.floatingPopups = [];
+        this.clearSelection();
+
+        this.tileSize = this.baseTileSize;
+        this.camX = (seed.p1.x + seed.p2.x) / 2 + 0.5;
+        this.camY = (seed.p1.y + seed.p2.y) / 2 + 0.5;
+        this.targetCamX = null;
+        this.targetCamY = null;
+
+        // Spawn celebratory seed ripples
+        this._spawnShockwave(seed.p1.x + 0.5, seed.p1.y + 0.5, '#1D4ED8', 1.4);
+        this._spawnShockwave(seed.p2.x + 0.5, seed.p2.y + 0.5, '#0F766E', 1.4);
+
+        document.getElementById('mainMenuOverlay').classList.add('hidden');
+        document.getElementById('matchResultModal').classList.add('hidden');
+        document.getElementById('resumeActiveBtn').classList.remove('hidden');
+
+        const oppCard = document.getElementById('opponentHudCard');
+        const playerClockBox = document.getElementById('playerClockBox');
+        const oppClockBox = document.getElementById('opponentClockBox');
+        const sharedClockBox = document.getElementById('sharedClockBox');
+        const endEarlyBtn = document.getElementById('endMatchEarlyBtn');
+        const turnPill = document.getElementById('turnIndicatorPill');
+
+        oppCard.classList.toggle('hidden', !isCompetitive);
+        document.getElementById('opponentNameLabel').textContent = opponentName;
+        document.getElementById('hudOpponentAvatar').textContent = oppAvatar;
+
+        playerClockBox.classList.toggle('hidden', !(timed && isCompetitive && this.matchState.clockMode === 'chess'));
+        oppClockBox.classList.toggle('hidden', !(timed && isCompetitive && this.matchState.clockMode === 'chess'));
+        sharedClockBox.classList.toggle('hidden', !(timed && (!isCompetitive || this.matchState.clockMode === 'shared')));
+
+        endEarlyBtn.classList.toggle('hidden', !timed && !isCompetitive);
+        turnPill.classList.toggle('hidden', !isCompetitive);
+
+        const modeSubtitleMap = {
+          solo: 'Solo Sandbox · Unbounded Grid',
+          bot: `Player vs ${opponentName}`,
+          matchmaking: `Rated Match vs ${opponentName}`,
+          local2p: `Local 2P Duel vs ${opponentName}`
+        };
+        document.getElementById('matchSubtitle').textContent = modeSubtitleMap[mode];
+
+        this._refreshHUD();
+        this._updateTurnUI();
+        this._renderMoveFeed(seed);
+        this.canvas.focus();
+
+        this.showToast(`Match started · Seed pair ${seed.firstLetter}–${seed.secondLetter} at (0,0)`);
+      }
+
+      _updateTurnUI() {
+        if (this.matchState.mode === 'solo') return;
+
+        const pillText = document.getElementById('turnIndicatorText');
+        const pillDot = document.getElementById('turnIndicatorDot');
+        const playerCard = document.getElementById('playerHudCard');
+        const oppCard = document.getElementById('opponentHudCard');
+        const prof = this.accounts.getActiveProfile();
+
+        if (this.matchState.turn === 'player') {
+          pillText.textContent = `${prof.username}'s Turn — Click tile & type A–Z`;
+          pillDot.className = 'w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse-subtle';
+          playerCard.classList.add('ring-2', 'ring-blue-600/40');
+          oppCard.classList.remove('ring-2', 'ring-amber-600/40');
+        } else if (this.matchState.mode === 'local2p') {
+          pillText.textContent = `${this.matchState.opponentName}'s Turn — Click tile & type A–Z`;
+          pillDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse-subtle';
+          oppCard.classList.add('ring-2', 'ring-amber-600/40');
+          playerCard.classList.remove('ring-2', 'ring-blue-600/40');
+        } else {
+          pillText.textContent = `${this.matchState.opponentName} is calculating...`;
+          pillDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse';
+          oppCard.classList.add('ring-2', 'ring-amber-600/40');
+          playerCard.classList.remove('ring-2', 'ring-blue-600/40');
+        }
+      }
+
+      _scheduleOpponentTurn() {
+        if (!this.matchState.active || this.matchState.ended) return;
+        if (this.matchState.mode === 'local2p') return; // Human P2 plays manually
+
+        const isMatchmaking = this.matchState.mode === 'matchmaking';
+        const thinkMs = isMatchmaking
+          ? 1100 + Math.random() * 1400
+          : this.menuConfig.difficulty === 'casual'
+          ? 600
+          : 850;
+
+        this.matchState.botTimerId = setTimeout(() => {
+          if (!this.matchState.active || this.matchState.ended || this.matchState.turn !== 'opponent') return;
+
+          const diff = isMatchmaking ? 'tactician' : this.menuConfig.difficulty;
+          const move = this.bot.computeBestMove(this.board, diff);
+          const record = this.board.placeLetter(move.x, move.y, move.letter, 'opponent');
+
+          if (record) {
+            this._triggerPlacementAnimations(record, 'opponent');
+            document.getElementById('jumpLastMoveBtn').classList.remove('hidden');
+
+            // Smooth spring pan if opponent's move is off-screen
+            const screenPos = this.worldToScreen(record.x + 0.5, record.y + 0.5);
+            const rect = this.canvas.getBoundingClientRect();
+            const margin = 80;
+            if (
+              screenPos.x < margin ||
+              screenPos.x > rect.width - margin ||
+              screenPos.y < margin ||
+              screenPos.y > rect.height - margin
+            ) {
+              this.smoothPanTo(record.x + 0.5, record.y + 0.5);
+            }
+
+            if (record.words.length > 0) {
+              const summary = record.words.map(w => `${w.word} (+${w.totalPoints})`).join(' · ');
+              this.showToast(`${this.matchState.opponentName}: +${record.pointsEarned} pts (${summary})`);
+            } else {
+              this.showToast(`${this.matchState.opponentName} placed '${record.letter}' at (${record.x}, ${record.y})`);
+            }
+          }
+
+          this.matchState.turn = 'player';
+          this._refreshHUD();
+          this._updateTurnUI();
+          this._renderMoveFeed();
+        }, thinkMs);
+      }
+
+      endMatch(reasonText = 'Time Expired') {
+        if (this.matchState.ended) return;
+        this.matchState.ended = true;
+        this.matchState.active = false;
+        if (this.matchState.botTimerId) {
+          clearTimeout(this.matchState.botTimerId);
+          this.matchState.botTimerId = null;
+        }
+        this.clearSelection();
+        document.getElementById('resumeActiveBtn').classList.add('hidden');
+
+        const pScore = this.board.scores.player;
+        const oScore = this.board.scores.opponent;
+        const isCompetitive = this.matchState.mode !== 'solo';
+        const prof = this.accounts.getActiveProfile();
+
+        let outcome = 'solo';
+        if (isCompetitive) {
+          if (pScore > oScore) outcome = 'win';
+          else if (oScore > pScore) outcome = 'loss';
+          else outcome = 'draw';
+        }
+
+        const stats = this.board.getSummaryStats();
+        const archiveEntry = {
+          id: 'match_' + Date.now(),
+          date: Date.now(),
+          mode: this.matchState.mode,
+          playerName: prof.username,
+          opponentName: this.matchState.opponentName,
+          playerScore: pScore,
+          opponentScore: oScore,
+          outcome,
+          seedInfo: this.board.seedInfo,
+          movesChronological: [...this.board.moveHistory].reverse()
+        };
+
+        const isRated = this.matchState.mode === 'matchmaking' || this.matchState.mode === 'bot';
+        const { eloDelta, newElo } = this.accounts.recordCompletedMatch(archiveEntry, stats, outcome, isRated);
+        this._syncProfileUI();
+
+        // Populate Result Modal
+        document.getElementById('resultReasonBadge').textContent = reasonText;
+        document.getElementById('finalPlayerLabel').textContent = prof.username;
+        document.getElementById('finalPlayerScore').textContent = pScore.toLocaleString();
+        document.getElementById('finalPlayerWords').textContent = `${this.board.wordCounts.player} words formed`;
+
+        const eloPill = document.getElementById('resultEloDeltaPill');
+        if (isRated) {
+          eloPill.classList.remove('hidden');
+          const sign = eloDelta >= 0 ? '+' : '';
+          eloPill.textContent = `${sign}${eloDelta} ELO (${newElo})`;
+          eloPill.className = eloDelta >= 0
+            ? 'mt-2 inline-block px-3 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-mono text-xs font-bold text-emerald-300'
+            : 'mt-2 inline-block px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 font-mono text-xs font-bold text-rose-300';
+        } else {
+          eloPill.classList.add('hidden');
+        }
+
+        const oppResultCard = document.getElementById('resultOpponentCard');
+        const comparisonGrid = document.getElementById('resultComparisonGrid');
+
+        if (isCompetitive) {
+          oppResultCard.classList.remove('hidden');
+          comparisonGrid.className = 'grid grid-cols-2 gap-3';
+          document.getElementById('finalOpponentName').textContent = this.matchState.opponentName;
+          document.getElementById('finalOpponentScore').textContent = oScore.toLocaleString();
+          document.getElementById('finalOpponentWords').textContent = `${this.board.wordCounts.opponent} words formed`;
+
+          if (outcome === 'win') {
+            document.getElementById('resultOutcomeTitle').textContent = 'Victory!';
+            document.getElementById('resultOutcomeSubtitle').textContent = `You outscored ${this.matchState.opponentName} by ${pScore - oScore} points.`;
+            this._spawnConfettiBurst();
+          } else if (outcome === 'loss') {
+            document.getElementById('resultOutcomeTitle').textContent = 'Defeat';
+            document.getElementById('resultOutcomeSubtitle').textContent = `${this.matchState.opponentName} won by ${oScore - pScore} points.`;
+          } else {
+            document.getElementById('resultOutcomeTitle').textContent = 'Draw Match!';
+            document.getElementById('resultOutcomeSubtitle').textContent = `Both players tied at ${pScore} points.`;
+          }
+        } else {
+          oppResultCard.classList.add('hidden');
+          comparisonGrid.className = 'grid grid-cols-1 gap-3';
+          document.getElementById('resultOutcomeTitle').textContent = `${pScore.toLocaleString()} Points`;
+          document.getElementById('resultOutcomeSubtitle').textContent = 'Solo session summary across the infinite grid';
+          if (pScore > 0) this._spawnConfettiBurst();
+        }
+
+        document.getElementById('statBestWord').textContent = stats.bestWord
+          ? `${stats.bestWord.word} (+${stats.bestWord.totalPoints})`
+          : '—';
+        document.getElementById('statPalindromes').textContent = stats.palindromes;
+        document.getElementById('statEmordnilaps').textContent = stats.emordnilaps;
+
+        this._latestCompletedArchive = archiveEntry;
+        document.getElementById('matchResultModal').classList.remove('hidden');
+      }
+
+      // -----------------------------------------------------------------------
+      // WORDFISH v1.0 — POST-GAME ENGINE REVIEW CONTROLLER
+      // -----------------------------------------------------------------------
+      _bindWordfishUI() {
+        document.getElementById('launchWordfishReviewBtn').addEventListener('click', () => {
+          if (this._latestCompletedArchive) {
+            document.getElementById('matchResultModal').classList.add('hidden');
+            this.launchWordfishReview(this._latestCompletedArchive);
+          }
+        });
+
+        const exitReview = () => this._exitWordfishReview(true);
+        document.getElementById('exitReviewBtn').addEventListener('click', exitReview);
+        document.getElementById('closeReviewSidebarBtn').addEventListener('click', exitReview);
+
+        document.getElementById('wfFirstBtn').addEventListener('click', () => this._stepWordfishPly(0));
+        document.getElementById('wfPrevBtn').addEventListener('click', () => this._stepWordfishPly(this.reviewState.currentPly - 1));
+        document.getElementById('wfNextBtn').addEventListener('click', () => this._stepWordfishPly(this.reviewState.currentPly + 1));
+        document.getElementById('wfLastBtn').addEventListener('click', () => {
+          if (this.reviewState.analysis) {
+            this._stepWordfishPly(this.reviewState.analysis.frames.length - 1);
+          }
+        });
+      }
+
+      launchWordfishReview(archive) {
+        this.clearSelection();
+        this.showToast('Wordfish v1.0 analyzing all board positions...');
+
+        const analysis = this.wordfish.analyzeFullMatch(archive);
+        this.reviewState = {
+          active: true,
+          analysis,
+          currentPly: 0
+        };
+
+        // Hide menus/modals & switch UI into Review Mode
+        document.getElementById('mainMenuOverlay').classList.add('hidden');
+        document.getElementById('matchResultModal').classList.add('hidden');
+        document.getElementById('turnIndicatorPill').classList.add('hidden');
+        document.getElementById('reviewModeBanner').classList.remove('hidden');
+        document.getElementById('wordfishEvalBarContainer').classList.remove('hidden');
+
+        document.getElementById('liveLedgerContainer').classList.add('hidden');
+        document.getElementById('wordfishPanelContainer').classList.remove('hidden');
+
+        // Open mobile drawer automatically so user sees Wordfish sidebar
+        document.getElementById('ledgerPanel').classList.remove('translate-x-full');
+
+        document.getElementById('wfMatchTitle').textContent = `${archive.playerName} vs ${archive.opponentName}`;
+        document.getElementById('wfPlayerName').textContent = archive.playerName;
+        document.getElementById('wfPlayerAccuracy').textContent = `${analysis.playerAccuracy}%`;
+
+        const isComp = archive.mode !== 'solo';
+        document.getElementById('wfOpponentAccCard').classList.toggle('hidden', !isComp);
+        document.getElementById('wfOpponentName').textContent = archive.opponentName;
+        document.getElementById('wfOpponentAccuracy').textContent = `${analysis.opponentAccuracy}%`;
+
+        // Render Move List
+        const listEl = document.getElementById('wfMoveList');
+        listEl.innerHTML = analysis.frames.map((frame, idx) => {
+          if (idx === 0) {
+            return `
+              <button type="button" data-ply="0" class="wf-ply-btn w-full text-left px-3 py-2 rounded-lg bg-zinc-900 border border-cyan-500/50 text-xs flex items-center justify-between">
+                <span class="font-mono text-zinc-400">0. Opening Seed</span>
+                <span class="font-mono text-[11px] text-zinc-300">0 – 0</span>
+              </button>
+            `;
+          }
+          const m = frame.move;
+          const c = frame.classification;
+          const actorTag = m.owner === 'player' ? 'P1' : 'OP';
+          return `
+            <button type="button" data-ply="${idx}" class="wf-ply-btn w-full text-left px-3 py-2 rounded-lg bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 text-xs flex items-center justify-between gap-2 transition">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono text-[11px] text-zinc-500 w-5">${idx}.</span>
+                <span class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${c.bg} ${c.color}">${c.symbol}</span>
+                <span class="font-mono font-bold text-white">${m.letter}</span>
+                <span class="font-mono text-[10px] text-zinc-400">(${m.x},${m.y})</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono text-[11px] ${m.pointsEarned > 0 ? 'text-emerald-400' : 'text-zinc-500'}">+${m.pointsEarned}</span>
+                <span class="text-[9px] font-mono px-1 rounded bg-zinc-800 text-zinc-400">${actorTag}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        listEl.querySelectorAll('.wf-ply-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            this._stepWordfishPly(parseInt(btn.dataset.ply, 10));
+          });
+        });
+
+        this._stepWordfishPly(analysis.frames.length - 1);
+      }
+
+      _stepWordfishPly(targetPly) {
+        if (!this.reviewState.active || !this.reviewState.analysis) return;
+        const frames = this.reviewState.analysis.frames;
+        const clamped = Math.max(0, Math.min(frames.length - 1, targetPly));
+        this.reviewState.currentPly = clamped;
+
+        const frame = frames[clamped];
+
+        // Highlight active row in sidebar
+        document.querySelectorAll('.wf-ply-btn').forEach(btn => {
+          const isMatch = parseInt(btn.dataset.ply, 10) === clamped;
+          btn.classList.toggle('border-cyan-400', isMatch);
+          btn.classList.toggle('bg-zinc-800', isMatch);
+          if (isMatch) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        });
+
+        // Update Evaluation Bar
+        const pPts = frame.playerCumScore;
+        const oPts = frame.opponentCumScore;
+        const diff = pPts - oPts;
+        // Sigmoid-like advantage curve mapped to 8%..92%
+        const pct = Math.max(8, Math.min(92, 50 + (diff / (Math.abs(diff) + 28)) * 42));
+        document.getElementById('evalPlayerFill').style.height = `${pct}%`;
+        document.getElementById('evalBottomLabel').textContent = pPts;
+        document.getElementById('evalTopLabel').textContent = oPts;
+
+        // Update HUD Scores to match scrubbed ply
+        document.getElementById('playerScoreDisplay').textContent = pPts;
+        document.getElementById('opponentScoreDisplay').textContent = oPts;
+
+        // Update Commentary Card
+        const badge = document.getElementById('wfMoveBadge');
+        const deltaEl = document.getElementById('wfMoveDelta');
+        const textEl = document.getElementById('wfCommentaryText');
+        const bestBox = document.getElementById('wfBestPlayBox');
+        const bestDetail = document.getElementById('wfBestPlayDetail');
+
+        if (clamped === 0) {
+          badge.className = 'px-2 py-0.5 rounded font-mono text-[11px] font-bold bg-zinc-800 text-zinc-300';
+          badge.textContent = 'OPENING SEED';
+          deltaEl.textContent = '0 pts';
+          textEl.textContent = frame.commentary;
+        } else {
+          const c = frame.classification;
+          badge.className = `px-2 py-0.5 rounded font-mono text-[11px] font-bold ${c.bg} ${c.color}`;
+          badge.textContent = `${c.symbol} ${c.label.toUpperCase()}`;
+          deltaEl.textContent = `+${frame.move.pointsEarned} pts`;
+          textEl.textContent = frame.commentary;
+
+          this.smoothPanTo(frame.move.x + 0.5, frame.move.y + 0.5);
+          this._spawnShockwave(frame.move.x + 0.5, frame.move.y + 0.5, '#06B6D4', 1.2);
+        }
+
+        if (frame.bestEngineMove && frame.bestEngineMove.score > 0) {
+          bestBox.classList.remove('hidden');
+          const topWord = frame.bestEngineMove.words[0] ? frame.bestEngineMove.words[0].word : '';
+          bestDetail.textContent = `'${frame.bestEngineMove.letter}' @ (${frame.bestEngineMove.x},${frame.bestEngineMove.y}) → ${topWord} (+${frame.bestEngineMove.score})`;
+        } else {
+          bestBox.classList.add('hidden');
+        }
+      }
+
+      _exitWordfishReview(returnToLobby = true) {
+        if (!this.reviewState.active) return;
+        this.reviewState.active = false;
+        this.reviewState.analysis = null;
+
+        document.getElementById('reviewModeBanner').classList.add('hidden');
+        document.getElementById('wordfishEvalBarContainer').classList.add('hidden');
+        document.getElementById('wordfishPanelContainer').classList.add('hidden');
+        document.getElementById('liveLedgerContainer').classList.remove('hidden');
+
+        this._refreshHUD();
+        if (returnToLobby) {
+          document.getElementById('mainMenuOverlay').classList.remove('hidden');
+        }
+      }
+
+      // -----------------------------------------------------------------------
+      // Tile Selection, Letter Placement & Bucket-Tons of Crisp Animations
+      // -----------------------------------------------------------------------
+      selectCell(x, y) {
+        if (this.reviewState.active) {
+          this.showToast('Exit Wordfish Review to play on the board.');
+          return;
+        }
+        if (this.matchState.ended) {
+          this.showToast('Match ended — click Rematch or Lobby to start a new game.');
+          return;
+        }
+        if (this.matchState.mode !== 'solo' && this.matchState.mode !== 'local2p' && this.matchState.turn !== 'player') {
+          this.showToast(`Wait for ${this.matchState.opponentName}'s move...`);
+          return;
+        }
+        if (this.board.hasTile(x, y)) {
+          this.clearSelection();
+          return;
+        }
+
+        this.selectedCell = { x, y };
+        this._updateSelectionUI();
+
+        const mobileInput = document.getElementById('mobileLetterInput');
+        if (mobileInput && ('ontouchstart' in window || navigator.maxTouchPoints > 0)) {
+          mobileInput.value = '';
+          mobileInput.focus({ preventScroll: true });
+        }
+      }
+
+      clearSelection() {
+        this.selectedCell = null;
+        this._updateSelectionUI();
+        const mobileInput = document.getElementById('mobileLetterInput');
+        if (mobileInput) mobileInput.blur();
+      }
+
+      _updateSelectionUI() {
+        const banner = document.getElementById('selectionPrompt');
+        const coordLabel = document.getElementById('selectedCoordText');
+        const modeBadge = document.getElementById('inputModeBadge');
+        const modeDot = document.getElementById('inputModeDot');
+        const modeText = document.getElementById('inputModeText');
+
+        if (this.selectedCell) {
+          coordLabel.textContent = `(${this.selectedCell.x}, ${this.selectedCell.y})`;
+          banner.classList.remove('hidden');
+
+          modeBadge.className = 'hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-amber-50 text-amber-900 border border-amber-300 transition-colors';
+          modeDot.className = 'w-2 h-2 rounded-full bg-amber-600 animate-ping';
+          modeText.textContent = 'TYPE LETTER (A–Z) · ESC';
+        } else {
+          banner.classList.add('hidden');
+
+          modeBadge.className = 'hidden md:flex items-center gap-2 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 transition-colors';
+          modeDot.className = 'w-2 h-2 rounded-full bg-emerald-600';
+          modeText.textContent = 'PAN MODE (WASD)';
+        }
+      }
+
+      commitLetterAtSelection(letter) {
+        if (!this.selectedCell || this.matchState.ended || this.reviewState.active) return;
+        const { x, y } = this.selectedCell;
+        const activeOwner = (this.matchState.mode === 'local2p' && this.matchState.turn === 'opponent')
+          ? 'opponent'
+          : 'player';
+
+        const result = this.board.placeLetter(x, y, letter, activeOwner);
+        this.clearSelection();
+
+        if (!result) return;
+
+        this._triggerPlacementAnimations(result, activeOwner);
+        this._refreshHUD(activeOwner);
+        this._renderMoveFeed();
+
+        const actorLabel = activeOwner === 'opponent' ? this.matchState.opponentName : '';
+        if (result.words.length > 0) {
+          const summary = result.words.map(w => `${w.word} (+${w.totalPoints})`).join(' · ');
+          this.showToast(`${actorLabel ? actorLabel + ': ' : ''}+${result.pointsEarned} pts — ${summary}`);
+        } else {
+          this.showToast(`${actorLabel ? actorLabel + ' p' : 'P'}laced '${result.letter}' at (${x}, ${y}) · 0 words formed`);
+        }
+
+        if (this.matchState.mode !== 'solo' && !this.matchState.ended) {
+          this.matchState.turn = this.matchState.turn === 'player' ? 'opponent' : 'player';
+          this._updateTurnUI();
+          if (this.matchState.turn === 'opponent' && this.matchState.mode !== 'local2p') {
+            this._scheduleOpponentTurn();
+          }
+        }
+      }
+
+      /**
+       * Triggers shockwaves, word light-beam cascades, particle bursts, and floating score popups.
+       */
+      _triggerPlacementAnimations(record, owner) {
+        const now = performance.now();
+        const primaryColor = owner === 'opponent' ? '#D97706' : '#1D4ED8';
+
+        // 1. Tile Drop Shockwave
+        this._spawnShockwave(record.x + 0.5, record.y + 0.5, primaryColor, record.words.length > 0 ? 2.4 : 1.3);
+
+        // 2. Sequential Light-Beam Cascade & Particle Bursts for each formed word
+        record.words.forEach((w, idx) => {
+          const beamColor = w.isPalindrome
+            ? '#F59E0B' // Gold for Palindromes
+            : w.isEmordnilap
+            ? '#7C3AED' // Violet for Emordnilaps
+            : w.length >= 5
+            ? '#059669' // Emerald for 4x Long Words
+            : '#0284C7'; // Sky Blue for 2x Words
+
+          this.wordBeams.push({
+            cells: w.cells,
+            color: beamColor,
+            isPalindrome: w.isPalindrome,
+            isEmordnilap: w.isEmordnilap,
+            startTime: now + idx * 140,
+            duration: 950
+          });
+
+          // Burst particles along word cells
+          for (const c of w.cells) {
+            this._spawnSparkleBurst(c.x + 0.5, c.y + 0.5, beamColor, w.length >= 5 ? 7 : 4);
+          }
+        });
+
+        // 3. Floating Score Callout Pill
+        const hasPalindrome = record.words.some(w => w.isPalindrome);
+        const hasEmordnilap = record.words.some(w => w.isEmordnilap);
+        let label = record.pointsEarned > 0 ? `+${record.pointsEarned}` : '0';
+        if (hasPalindrome) label += ' ★ PALINDROME +5';
+        else if (hasEmordnilap) label += ' ⇄ EMORDNILAP';
+
+        this.floatingPopups.push({
+          wx: record.x + 0.5,
+          wy: record.y + 0.15,
+          text: label,
+          points: record.pointsEarned,
+          owner,
+          createdAt: now,
+          duration: 1650
+        });
+      }
+
+      _spawnShockwave(wx, wy, color, maxRadiusTiles = 2.0) {
+        this.shockwaves.push({
+          wx,
+          wy,
+          color,
+          maxRadiusTiles,
+          createdAt: performance.now(),
+          duration: 620
+        });
+      }
+
+      _spawnSparkleBurst(wx, wy, color, count = 6) {
+        const now = performance.now();
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+          const speed = 1.2 + Math.random() * 2.4;
+          this.particles.push({
+            wx,
+            wy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2.5 + Math.random() * 2.5,
+            color,
+            createdAt: now,
+            duration: 550 + Math.random() * 300
+          });
+        }
+      }
+
+      _spawnConfettiBurst() {
+        const colors = ['#1D4ED8', '#059669', '#F59E0B', '#7C3AED', '#EC4899'];
+        const now = performance.now();
+        for (let i = 0; i < 65; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.5 + Math.random() * 6.5;
+          this.particles.push({
+            wx: this.camX,
+            wy: this.camY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2.0,
+            size: 3.5 + Math.random() * 3.5,
+            color: colors[i % colors.length],
+            createdAt: now,
+            duration: 1600 + Math.random() * 700
+          });
+        }
+      }
+
+      showToast(message) {
+        const toast = document.getElementById('turnToast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('opacity-0');
+        toast.classList.add('opacity-100');
+
+        if (this.toastTimeout) clearTimeout(this.toastTimeout);
+        this.toastTimeout = setTimeout(() => {
+          toast.classList.remove('opacity-100');
+          toast.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      // -----------------------------------------------------------------------
+      // HUD & Move Feed Updates
+      // -----------------------------------------------------------------------
+      _refreshHUD(pulseOwner = null) {
+        const pScoreEl = document.getElementById('playerScoreDisplay');
+        const oScoreEl = document.getElementById('opponentScoreDisplay');
+        pScoreEl.textContent = this.board.scores.player.toLocaleString();
+        oScoreEl.textContent = this.board.scores.opponent.toLocaleString();
+        document.getElementById('mobileBadgeCount').textContent = this.board.moveHistory.length;
+
+        if (pulseOwner === 'player') {
+          pScoreEl.style.transform = 'scale(1.22)';
+          setTimeout(() => { pScoreEl.style.transform = 'scale(1)'; }, 180);
+        } else if (pulseOwner === 'opponent') {
+          oScoreEl.style.transform = 'scale(1.22)';
+          setTimeout(() => { oScoreEl.style.transform = 'scale(1)'; }, 180);
+        }
+
+        if (this.matchState.timed) {
+          document.getElementById('playerClockDisplay').textContent = this.formatClock(this.matchState.playerTimeLeft);
+          document.getElementById('opponentClockDisplay').textContent = this.formatClock(this.matchState.opponentTimeLeft);
+          document.getElementById('sharedClockDisplay').textContent = this.formatClock(this.matchState.sharedTimeLeft);
+        }
+        this._updateCamHUD();
+      }
+
+      _updateCamHUD() {
+        const cx = Math.round(this.camX - 0.5);
+        const cy = Math.round(this.camY - 0.5);
+        document.getElementById('camCoordDisplay').textContent = `${cx}, ${cy}`;
+        document.getElementById('zoomDisplay').textContent = this.formatZoomPercent();
+      }
+
+      _renderMoveFeed(seedInfo = null) {
+        const feed = document.getElementById('moveFeed');
+        if (!feed) return;
+        const prof = this.accounts.getActiveProfile();
+
+        if (this.board.moveHistory.length === 0) {
+          const seedText = seedInfo
+            ? `Seed tiles <span class="font-mono font-semibold text-zinc-800">${seedInfo.firstLetter}</span> &amp; <span class="font-mono font-semibold text-zinc-800">${seedInfo.secondLetter}</span> placed at origin.`
+            : 'Seed tiles placed at origin.';
+          feed.innerHTML = `
+            <div class="rounded-xl border border-dashed border-stone-300 bg-stone-50/60 p-4 text-center space-y-1.5">
+              <div class="text-xs font-semibold text-zinc-700">Board Ready</div>
+              <p class="text-[11px] text-zinc-500 leading-relaxed">
+                ${seedText} Click any empty square and type <span class="font-mono">A–Z</span>. Use <span class="font-mono">WASD</span> to pan and <span class="font-mono">SHIFT / SPACE</span> to zoom.
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        feed.innerHTML = this.board.moveHistory.map((move) => {
+          const hasWords = move.words.length > 0;
+          const isOpp = move.owner === 'opponent';
+          const badgeBg = isOpp ? 'bg-amber-600' : 'bg-blue-700';
+          const ownerTag = isOpp ? this.matchState.opponentName : prof.username;
+
+          const wordsHtml = hasWords
+            ? move.words.map(w => `
+                <div class="flex items-center justify-between bg-stone-50 border border-stone-200/80 rounded-lg px-2.5 py-1.5 mt-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-mono font-bold text-xs text-zinc-900">${w.word}</span>
+                    <span class="text-[10px] font-mono text-zinc-400">${w.direction}</span>
+                    ${w.isEmordnilap ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-purple-50 text-purple-800 border border-purple-200">EMORDNILAP</span>` : ''}
+                    ${w.isPalindrome ? `<span class="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">PALINDROME +5</span>` : ''}
+                  </div>
+                  <span class="font-mono font-semibold text-xs text-emerald-700">+${w.totalPoints}</span>
+                </div>
+              `).join('')
+            : `<div class="text-[11px] text-zinc-400 mt-1">Placed letter · No word formed</div>`;
+
+          return `
+            <div class="rounded-xl border border-stone-200 bg-white p-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center w-6 h-6 rounded-md ${badgeBg} text-white font-mono font-bold text-xs">
+                    ${move.letter}
+                  </span>
+                  <div>
+                    <span class="text-[11px] font-semibold text-zinc-800">${ownerTag}</span>
+                    <span class="font-mono text-[10px] text-zinc-400 ml-1">(${move.x}, ${move.y})</span>
+                  </div>
+                </div>
+                <span class="font-mono text-xs font-bold ${hasWords ? 'text-emerald-700' : 'text-zinc-400'}">
+                  ${hasWords ? `+${move.pointsEarned} pts` : '0 pts'}
+                </span>
+              </div>
+              ${wordsHtml}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // -----------------------------------------------------------------------
+      // HUD & Global Event Binding
+      // -----------------------------------------------------------------------
+      _bindHUDUI() {
+        const openMenu = () => {
+          document.getElementById('matchResultModal').classList.add('hidden');
+          document.getElementById('mainMenuOverlay').classList.remove('hidden');
+        };
+
+        document.getElementById('openMenuBtn').addEventListener('click', openMenu);
+        document.getElementById('homeLogoBtn').addEventListener('click', openMenu);
+        document.getElementById('resultMenuBtn').addEventListener('click', openMenu);
+
+        document.getElementById('endMatchEarlyBtn').addEventListener('click', () => {
+          this.endMatch('Match Finished');
+        });
+
+        document.getElementById('rematchBtn').addEventListener('click', () => {
+          this.launchConfiguredMatch({ opponentName: this.matchState.opponentName });
+        });
+
+        document.getElementById('inspectBoardBtn').addEventListener('click', () => {
+          document.getElementById('matchResultModal').classList.add('hidden');
+        });
+
+        document.getElementById('originBtn').addEventListener('click', () => {
+          this.smoothPanTo(0.5, 0.5);
+        });
+
+        document.getElementById('jumpLastMoveBtn').addEventListener('click', () => {
+          if (this.board.lastPlacedCoord) {
+            this.smoothPanTo(this.board.lastPlacedCoord.x + 0.5, this.board.lastPlacedCoord.y + 0.5);
+          }
+        });
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => this.applyZoomFactor(0.25));
+        document.getElementById('zoomOutBtn').addEventListener('click', () => this.applyZoomFactor(-0.25));
+
+        // Rules Modal
+        const rulesModal = document.getElementById('rulesModal');
+        const showRules = () => rulesModal.classList.remove('hidden');
+        const hideRules = () => rulesModal.classList.add('hidden');
+
+        document.getElementById('rulesBtn').addEventListener('click', showRules);
+        document.getElementById('menuRulesBtn').addEventListener('click', showRules);
+        document.getElementById('closeRulesBtn').addEventListener('click', hideRules);
+        document.getElementById('gotItRulesBtn').addEventListener('click', hideRules);
+        rulesModal.addEventListener('click', (e) => {
+          if (e.target === rulesModal) hideRules();
+        });
+
+        // Mobile Drawer
+        const drawer = document.getElementById('ledgerPanel');
+        document.getElementById('toggleDrawerBtn').addEventListener('click', () => {
+          drawer.classList.remove('translate-x-full');
+        });
+        document.getElementById('closeDrawerBtn').addEventListener('click', () => {
+          drawer.classList.add('translate-x-full');
+        });
+
+        // Dictionary Lookup
+        const lookupInput = document.getElementById('wordLookupInput');
+        const lookupResult = document.getElementById('wordLookupResult');
+        const runLookup = () => {
+          const raw = lookupInput.value.trim().toUpperCase().replace(/[^A-Z]/g, '');
+          if (!raw) {
+            lookupResult.innerHTML = 'Verify words, palindromes, or emordnilaps.';
+            return;
+          }
+          if (raw.length < 2) {
+            lookupResult.innerHTML = `<span class="text-zinc-500">Words must be at least 2 letters.</span>`;
+            return;
+          }
+          const valid = this.lexicon.has(raw);
+          if (!valid) {
+            lookupResult.innerHTML = `<span class="font-mono font-semibold text-rose-700">${raw}</span> is not in the active lexicon.`;
+            return;
+          }
+          const reversed = raw.split('').reverse().join('');
+          const isPal = raw === reversed;
+          const isEmord = !isPal && this.lexicon.has(reversed);
+          const scored = this.ruleEngine.scoreSingleWord(raw, isEmord);
+          const badges = [];
+          if (isPal) badges.push('Palindrome +5');
+          if (isEmord) badges.push(`Emordnilap (${reversed})`);
+
+          lookupResult.innerHTML = `
+            <span class="font-mono font-bold text-emerald-700">${raw}</span> ·
+            <span class="font-mono font-semibold text-zinc-800">${scored.totalPoints} pts</span>
+            ${badges.length ? `<span class="text-amber-700">(${badges.join(' · ')})</span>` : ''}
+          `;
+        };
+        document.getElementById('wordLookupBtn').addEventListener('click', runLookup);
+        lookupInput.addEventListener('keydown', (e) => {
+          e.stopPropagation();
+          if (e.key === 'Enter') runLookup();
+        });
+
+        const mobileInput = document.getElementById('mobileLetterInput');
+        mobileInput.addEventListener('input', (e) => {
+          const val = (e.target.value || '').toUpperCase().replace(/[^A-Z]/g, '');
+          if (val.length > 0 && this.selectedCell) {
+            this.commitLetterAtSelection(val[0]);
+            e.target.value = '';
+          }
+        });
+      }
+
+      _bindGlobalInput() {
+        window.addEventListener('resize', () => this._handleResize());
+
+        window.addEventListener('keydown', (e) => {
+          const activeTag = document.activeElement ? document.activeElement.tagName : '';
+          const isTypingInForm = (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') &&
+            document.activeElement.id !== 'mobileLetterInput';
+
+          if (isTypingInForm) return;
+
+          const menuOpen = !document.getElementById('mainMenuOverlay').classList.contains('hidden');
+          const rulesOpen = !document.getElementById('rulesModal').classList.contains('hidden');
+          const accountOpen = !document.getElementById('accountModal').classList.contains('hidden');
+          if (menuOpen || rulesOpen || accountOpen) return;
+
+          if (e.code === 'Space') {
+            e.preventDefault();
+            if (document.activeElement && document.activeElement !== document.body && document.activeElement !== this.canvas) {
+              document.activeElement.blur();
+            }
+          }
+
+          // Wordfish Review Keyboard Arrow Scrubber (Left / Right)
+          if (this.reviewState.active) {
+            if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              this._stepWordfishPly(this.reviewState.currentPly - 1);
+              return;
+            }
+            if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              this._stepWordfishPly(this.reviewState.currentPly + 1);
+              return;
+            }
+          }
+
+          if (e.key === 'Escape') {
+            if (this.selectedCell) {
+              e.preventDefault();
+              this.clearSelection();
+            }
+            return;
+          }
+
+          if (this.selectedCell && !e.ctrlKey && !e.metaKey && !e.altKey && /^[a-zA-Z]$/.test(e.key)) {
+            e.preventDefault();
+            this.commitLetterAtSelection(e.key.toUpperCase());
+            return;
+          }
+
+          const trackedCodes = new Set([
+            'KeyW', 'KeyA', 'KeyS', 'KeyD',
+            'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight',
+            'ShiftLeft', 'ShiftRight', 'Space'
+          ]);
+
+          if (trackedCodes.has(e.code)) {
+            e.preventDefault();
+            this.targetCamX = null;
+            this.targetCamY = null;
+            this.keysDown.add(e.code);
+          }
+        }, true);
+
+        window.addEventListener('keyup', (e) => {
+          this.keysDown.delete(e.code);
+        }, true);
+
+        window.addEventListener('blur', () => {
+          this.keysDown.clear();
+          this.isPointerDown = false;
+          this.isDragging = false;
+          this.canvas.classList.remove('dragging');
+        });
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          this.canvas.focus({ preventScroll: true });
+          this.targetCamX = null;
+          this.targetCamY = null;
+          this.isPointerDown = true;
+          this.isDragging = false;
+          this.dragStartScreen = { x: e.clientX, y: e.clientY };
+          this.dragStartCam = { x: this.camX, y: this.camY };
+          this.canvas.setPointerCapture(e.pointerId);
+        });
+
+        this.canvas.addEventListener('pointermove', (e) => {
+          const rect = this.canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          this.hoveredCell = this.screenToWorldCell(sx, sy);
+
+          if (!this.isPointerDown) return;
+
+          const dxPx = e.clientX - this.dragStartScreen.x;
+          const dyPx = e.clientY - this.dragStartScreen.y;
+
+          if (!this.isDragging && Math.hypot(dxPx, dyPx) >= this.dragThresholdPx) {
+            this.isDragging = true;
+            this.canvas.classList.add('dragging');
+          }
+
+          if (this.isDragging) {
+            const size = this.tileSize;
+            this.camX = this.dragStartCam.x - dxPx / size;
+            this.camY = this.dragStartCam.y - dyPx / size;
+            this._updateCamHUD();
+          }
+        });
+
+        this.canvas.addEventListener('pointerup', (e) => {
+          if (!this.isPointerDown) return;
+          const wasDragging = this.isDragging;
+          this.isPointerDown = false;
+          this.isDragging = false;
+          this.canvas.classList.remove('dragging');
+
+          if (!wasDragging) {
+            const rect = this.canvas.getBoundingClientRect();
+            const cell = this.screenToWorldCell(e.clientX - rect.left, e.clientY - rect.top);
+            this.selectCell(cell.x, cell.y);
+          }
+        });
+
+        this.canvas.addEventListener('pointerleave', () => {
+          this.hoveredCell = null;
+        });
+
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const rect = this.canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          const delta = e.deltaY < 0 ? 0.14 : -0.14;
+          this.applyZoomFactor(delta, sx, sy);
+        }, { passive: false });
+      }
+
+      _handleResize() {
+        const dpr = window.devicePixelRatio || 1;
+        const rect = this.canvas.getBoundingClientRect();
+        this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      // -----------------------------------------------------------------------
+      // Per-Frame Simulation: Clocks, Spring Camera, WASD Pan, SHIFT/SPACE Zoom
+      // -----------------------------------------------------------------------
+      _updateFrameState(dtSeconds) {
+        const menuOpen = !document.getElementById('mainMenuOverlay').classList.contains('hidden');
+
+        // Smooth camera interpolation (used by Origin button, Opponent move follow, and Wordfish scrubber)
+        if (this.targetCamX !== null && this.targetCamY !== null) {
+          const factor = 1 - Math.exp(-9 * dtSeconds);
+          this.camX += (this.targetCamX - this.camX) * factor;
+          this.camY += (this.targetCamY - this.camY) * factor;
+          if (Math.hypot(this.targetCamX - this.camX, this.targetCamY - this.camY) < 0.01) {
+            this.camX = this.targetCamX;
+            this.camY = this.targetCamY;
+            this.targetCamX = null;
+            this.targetCamY = null;
+          }
+          this._updateCamHUD();
+        }
+
+        // Ambient animated drift behind Main Lobby
+        if (menuOpen) {
+          this.camX += Math.cos(performance.now() * 0.00028) * 0.42 * dtSeconds;
+          this.camY += Math.sin(performance.now() * 0.00022) * 0.30 * dtSeconds;
+          return;
+        }
+
+        // Update Match Clocks (only during active live matches, never in Review mode)
+        if (this.matchState.active && !this.matchState.ended && this.matchState.timed && !this.reviewState.active) {
+          const isCompetitive = this.matchState.mode !== 'solo';
+
+          if (!isCompetitive || this.matchState.clockMode === 'shared') {
+            this.matchState.sharedTimeLeft -= dtSeconds;
+            document.getElementById('sharedClockDisplay').textContent = this.formatClock(this.matchState.sharedTimeLeft);
+            if (this.matchState.sharedTimeLeft <= 0) {
+              this.matchState.sharedTimeLeft = 0;
+              this.endMatch('Match Time Expired');
+            }
+          } else {
+            if (this.matchState.turn === 'player') {
+              this.matchState.playerTimeLeft -= dtSeconds;
+              document.getElementById('playerClockDisplay').textContent = this.formatClock(this.matchState.playerTimeLeft);
+              if (this.matchState.playerTimeLeft <= 0) {
+                this.matchState.playerTimeLeft = 0;
+                this.endMatch('Your Clock Expired');
+              }
+            } else {
+              this.matchState.opponentTimeLeft -= dtSeconds;
+              document.getElementById('opponentClockDisplay').textContent = this.formatClock(this.matchState.opponentTimeLeft);
+              if (this.matchState.opponentTimeLeft <= 0) {
+                this.matchState.opponentTimeLeft = 0;
+                this.endMatch(`${this.matchState.opponentName}'s Clock Expired`);
+              }
+            }
+          }
+        }
+
+        // WASD & Arrow Camera Panning
+        if (!this.selectedCell && this.keysDown.size > 0) {
+          let vx = 0;
+          let vy = 0;
+          if (this.keysDown.has('KeyA') || this.keysDown.has('ArrowLeft')) vx -= 1;
+          if (this.keysDown.has('KeyD') || this.keysDown.has('ArrowRight')) vx += 1;
+          if (this.keysDown.has('KeyW') || this.keysDown.has('ArrowUp')) vy -= 1;
+          if (this.keysDown.has('KeyS') || this.keysDown.has('ArrowDown')) vy += 1;
+
+          if (vx !== 0 || vy !== 0) {
+            const len = Math.hypot(vx, vy);
+            const worldTilesPerSec = 640 / this.tileSize;
+            this.camX += (vx / len) * worldTilesPerSec * dtSeconds;
+            this.camY += (vy / len) * worldTilesPerSec * dtSeconds;
+            this._updateCamHUD();
+          }
+        }
+
+        // Continuous SHIFT (Zoom In) & SPACE (Unbounded Zoom Out)
+        const zoomInHeld = this.keysDown.has('ShiftLeft') || this.keysDown.has('ShiftRight');
+        const zoomOutHeld = this.keysDown.has('Space');
+        if (zoomInHeld && !zoomOutHeld) {
+          this.applyZoomFactor(1.45 * dtSeconds);
+        } else if (zoomOutHeld && !zoomInHeld) {
+          this.applyZoomFactor(-1.45 * dtSeconds);
+        }
+      }
+
+      _loop(now) {
+        const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+        this.lastFrameTime = now;
+
+        this._updateFrameState(dt);
+        this._render(now, dt);
+
+        requestAnimationFrame((t) => this._loop(t));
+      }
+
+      // -----------------------------------------------------------------------
+      // Viewport-Culled Canvas Rendering + Rich Effects & Wordfish Overlays
+      // -----------------------------------------------------------------------
+      _render(now, dt) {
+        const ctx = this.ctx;
+        const rect = this.canvas.getBoundingClientRect();
+        const width = rect.width;
+        const height = rect.height;
+        const size = this.tileSize;
+
+        // Active board map: either Wordfish review snapshot or live board
+        const reviewFrame = (this.reviewState.active && this.reviewState.analysis)
+          ? this.reviewState.analysis.frames[this.reviewState.currentPly]
+          : null;
+        const activeMap = reviewFrame ? reviewFrame.boardSnapshot : this.board.tiles;
+
+        // 1. Canvas Background
+        ctx.fillStyle = this.reviewState.active ? '#F1F5F9' : '#F6F5F0';
+        ctx.fillRect(0, 0, width, height);
+
+        // 2. Visible Cell Bounds
+        const halfCols = (width / 2) / size;
+        const halfRows = (height / 2) / size;
+        const minCol = Math.floor(this.camX - halfCols) - 1;
+        const maxCol = Math.ceil(this.camX + halfCols) + 1;
+        const minRow = Math.floor(this.camY - halfRows) - 1;
+        const maxRow = Math.ceil(this.camY + halfRows) + 1;
+
+        // 3. Adaptive Grid Lines
+        let gridStep = 1;
+        if (size < 14) gridStep = 5;
+        if (size < 3.5) gridStep = 25;
+        if (size < 0.8) gridStep = 100;
+        if (size < 0.16) gridStep = 500;
+
+        const firstGridCol = Math.floor(minCol / gridStep) * gridStep;
+        const firstGridRow = Math.floor(minRow / gridStep) * gridStep;
+
+        ctx.lineWidth = 1;
+        for (let col = firstGridCol; col <= maxCol; col += gridStep) {
+          const { x: sx } = this.worldToScreen(col, 0);
+          const isAxis = col === 0;
+          const isMajor = col % (gridStep * 5) === 0;
+          ctx.strokeStyle = isAxis ? '#93C5FD' : isMajor ? '#DCD7CC' : '#E7E4DC';
+          ctx.beginPath();
+          ctx.moveTo(Math.round(sx) + 0.5, 0);
+          ctx.lineTo(Math.round(sx) + 0.5, height);
+          ctx.stroke();
+        }
+
+        for (let row = firstGridRow; row <= maxRow; row += gridStep) {
+          const { y: sy } = this.worldToScreen(0, row);
+          const isAxis = row === 0;
+          const isMajor = row % (gridStep * 5) === 0;
+          ctx.strokeStyle = isAxis ? '#93C5FD' : isMajor ? '#DCD7CC' : '#E7E4DC';
+          ctx.beginPath();
+          ctx.moveTo(0, Math.round(sy) + 0.5);
+          ctx.lineTo(width, Math.round(sy) + 0.5);
+          ctx.stroke();
+        }
+
+        // 4. Origin (0,0) Highlight
+        if (0 >= minCol && 0 <= maxCol && 0 >= minRow && 0 <= maxRow && size >= 6) {
+          const originPos = this.worldToScreen(0, 0);
+          ctx.fillStyle = 'rgba(29, 78, 216, 0.06)';
+          ctx.fillRect(originPos.x + 1, originPos.y + 1, size - 2, size - 2);
+
+          if (size >= 34) {
+            ctx.fillStyle = '#64748B';
+            ctx.font = `600 ${Math.max(9, Math.round(size * 0.17))}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText('0,0', originPos.x + 5, originPos.y + 4);
+          }
+        }
+
+        // 5. Radial Shockwave Ripples
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+          const sw = this.shockwaves[i];
+          const age = now - sw.createdAt;
+          if (age >= sw.duration) {
+            this.shockwaves.splice(i, 1);
+            continue;
+          }
+          const t = age / sw.duration;
+          const ease = 1 - Math.pow(1 - t, 3);
+          const center = this.worldToScreen(sw.wx, sw.wy);
+          const radiusPx = Math.max(0.1, ease * sw.maxRadiusTiles * size);
+
+          ctx.save();
+          ctx.globalAlpha = (1 - t) * 0.55;
+          ctx.strokeStyle = sw.color;
+          ctx.lineWidth = Math.max(1.5, 3.5 * (1 - t));
+          ctx.beginPath();
+          ctx.arc(center.x, center.y, radiusPx, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 6. Hover Preview on Empty Cell
+        if (this.hoveredCell && !this.isDragging && !this.reviewState.active && size >= 14) {
+          const { x: hx, y: hy } = this.hoveredCell;
+          if (!activeMap.has(`${hx},${hy}`)) {
+            const pos = this.worldToScreen(hx, hy);
+            const pad = Math.max(2, size * 0.07);
+            const radius = Math.max(4, size * 0.14);
+
+            ctx.fillStyle = 'rgba(29, 78, 216, 0.06)';
+            this._roundRect(ctx, pos.x + pad, pos.y + pad, size - pad * 2, size - pad * 2, radius);
+            ctx.fill();
+
+            ctx.save();
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(29, 78, 216, 0.45)';
+            this._roundRect(ctx, pos.x + pad, pos.y + pad, size - pad * 2, size - pad * 2, radius);
+            ctx.stroke();
+            ctx.restore();
+
+            if (size >= 36 && (!this.selectedCell || this.selectedCell.x !== hx || this.selectedCell.y !== hy)) {
+              ctx.fillStyle = 'rgba(29, 78, 216, 0.45)';
+              ctx.font = `600 ${Math.round(size * 0.34)}px "Inter", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('+', pos.x + size / 2, pos.y + size / 2);
+            }
+          }
+        }
+
+        // 7. Selected Empty Cell Target Reticle
+        if (this.selectedCell && !this.reviewState.active) {
+          const { x: sxCell, y: syCell } = this.selectedCell;
+          const pos = this.worldToScreen(sxCell, syCell);
+          const pulse = 0.5 + 0.5 * Math.sin(now / 160);
+          const drawSize = Math.max(14, size);
+          const cx = pos.x + size / 2;
+          const cy = pos.y + size / 2;
+          const rx = cx - drawSize / 2;
+          const ry = cy - drawSize / 2;
+
+          ctx.fillStyle = 'rgba(29, 78, 216, 0.14)';
+          this._roundRect(ctx, rx - 3, ry - 3, drawSize + 6, drawSize + 6, 10);
+          ctx.fill();
+
+          ctx.fillStyle = '#EFF6FF';
+          this._roundRect(ctx, rx + 2, ry + 2, drawSize - 4, drawSize - 4, 7);
+          ctx.fill();
+
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = `rgba(29, 78, 216, ${0.7 + 0.3 * pulse})`;
+          this._roundRect(ctx, rx + 2, ry + 2, drawSize - 4, drawSize - 4, 7);
+          ctx.stroke();
+
+          if (pulse > 0.3) {
+            ctx.fillStyle = '#1D4ED8';
+            ctx.fillRect(cx - 1.2, ry + drawSize * 0.26, 2.4, drawSize * 0.48);
+          }
+
+          const pillText = `(${sxCell},${syCell}) Type A–Z`;
+          ctx.font = '600 11px "JetBrains Mono", monospace';
+          const textW = ctx.measureText(pillText).width;
+          const pillW = textW + 16;
+          const pillH = 22;
+          const pillX = cx - pillW / 2;
+          const pillY = ry + drawSize + 6;
+
+          ctx.fillStyle = '#18181B';
+          this._roundRect(ctx, pillX, pillY, pillW, pillH, 6);
+          ctx.fill();
+
+          ctx.fillStyle = '#FDE68A';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pillText, cx, pillY + pillH / 2 + 0.5);
+        }
+
+        // 8. Render Tiles (Spring Pop-In Animation + Adaptive Macro LOD)
+        if (size < 12) {
+          const blockSize = Math.max(2.5, size * 0.86);
+          const offset = (size - blockSize) / 2;
+          for (const tile of activeMap.values()) {
+            if (tile.x < minCol || tile.x > maxCol || tile.y < minRow || tile.y > maxRow) continue;
+            const pos = this.worldToScreen(tile.x, tile.y);
+            if (tile.owner === 'opponent') ctx.fillStyle = '#D97706';
+            else if (tile.owner === 'player') ctx.fillStyle = '#1D4ED8';
+            else ctx.fillStyle = '#52525B';
+            ctx.fillRect(pos.x + offset, pos.y + offset, blockSize, blockSize);
+          }
+        } else {
+          const pad = Math.max(2.5, size * 0.065);
+          const radius = Math.max(5, size * 0.14);
+
+          for (let col = minCol; col <= maxCol; col++) {
+            for (let row = minRow; row <= maxRow; row++) {
+              const tile = activeMap.get(`${col},${row}`);
+              if (!tile) continue;
+
+              const pos = this.worldToScreen(col, row);
+
+              // Spring-Pop scale animation for newly placed tiles
+              let popScale = 1;
+              if (tile.spawnedAt) {
+                const ageMs = now - tile.spawnedAt;
+                if (ageMs >= 0 && ageMs < 320) {
+                  const p = ageMs / 320;
+                  // Overshoot elastic curve
+                  popScale = 1 + Math.sin(p * Math.PI) * 0.18 * (1 - p);
+                }
+              }
+
+              const baseW = size - pad * 2;
+              const baseH = size - pad * 2;
+              const tw = baseW * popScale;
+              const th = baseH * popScale;
+              const tx = pos.x + size / 2 - tw / 2;
+              const ty = pos.y + size / 2 - th / 2;
+
+              const isHighlighted = !reviewFrame && tile.highlightUntil > now;
+              const isReviewMoveTile = reviewFrame && reviewFrame.move &&
+                reviewFrame.move.x === col && reviewFrame.move.y === row;
+              const isLastPlaced = !reviewFrame && this.board.lastPlacedCoord &&
+                this.board.lastPlacedCoord.x === col &&
+                this.board.lastPlacedCoord.y === row;
+
+              // Shadow
+              ctx.fillStyle = 'rgba(24, 24, 27, 0.08)';
+              this._roundRect(ctx, tx, ty + 2, tw, th, radius);
+              ctx.fill();
+
+              // Fill
+              if (isReviewMoveTile) {
+                ctx.fillStyle = '#ECFEFF';
+              } else if (isHighlighted) {
+                ctx.fillStyle = '#ECFDF5';
+              } else if (tile.owner === 'opponent') {
+                ctx.fillStyle = '#FFFBEB';
+              } else if (tile.owner === 'seed') {
+                ctx.fillStyle = '#F3F2EC';
+              } else {
+                ctx.fillStyle = '#FFFFFF';
+              }
+              this._roundRect(ctx, tx, ty, tw, th, radius);
+              ctx.fill();
+
+              // Border
+              ctx.lineWidth = (isReviewMoveTile || isLastPlaced) ? 2.4 : isHighlighted ? 1.8 : 1.3;
+              if (isReviewMoveTile) {
+                ctx.strokeStyle = '#0891B2';
+              } else if (isHighlighted) {
+                ctx.strokeStyle = '#0F766E';
+              } else if (tile.owner === 'opponent') {
+                ctx.strokeStyle = '#D97706';
+              } else if (tile.owner === 'player') {
+                ctx.strokeStyle = '#2563EB';
+              } else {
+                ctx.strokeStyle = '#C7C2B6';
+              }
+              this._roundRect(ctx, tx, ty, tw, th, radius);
+              ctx.stroke();
+
+              // Owner Corner Dot
+              if (tile.owner !== 'seed' && size >= 28) {
+                const dotRadius = Math.max(0.5, size * 0.045);
+                ctx.fillStyle = tile.owner === 'opponent' ? '#D97706' : '#2563EB';
+                ctx.beginPath();
+                ctx.arc(tx + tw - 6, ty + 6, dotRadius, 0, Math.PI * 2);
+                ctx.fill();
+              }
+
+              // Letter Glyph
+              ctx.fillStyle = isHighlighted ? '#065F46' : '#18181B';
+              ctx.font = `700 ${Math.round(size * 0.46 * popScale)}px "Inter", sans-serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tile.letter, pos.x + size / 2, pos.y + size / 2 + 1);
+            }
+          }
+        }
+
+        // 9. WORDFISH BEST-MOVE GHOST OVERLAY (Cyan Engine Recommendation on Canvas)
+        if (reviewFrame && reviewFrame.bestEngineMove && reviewFrame.bestEngineMove.score > 0 && size >= 16) {
+          const best = reviewFrame.bestEngineMove;
+          const isSameAsPlayed = reviewFrame.move &&
+            reviewFrame.move.x === best.x &&
+            reviewFrame.move.y === best.y &&
+            reviewFrame.move.letter === best.letter;
+
+          if (!isSameAsPlayed && !activeMap.has(`${best.x},${best.y}`)) {
+            const pos = this.worldToScreen(best.x, best.y);
+            const pad = Math.max(2.5, size * 0.065);
+            const radius = Math.max(5, size * 0.14);
+            const pulse = 0.65 + 0.35 * Math.sin(now / 220);
+
+            ctx.save();
+            ctx.globalAlpha = pulse;
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.18)';
+            this._roundRect(ctx, pos.x + pad, pos.y + pad, size - pad * 2, size - pad * 2, radius);
+            ctx.fill();
+
+            ctx.setLineDash([4, 3]);
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = '#06B6D4';
+            this._roundRect(ctx, pos.x + pad, pos.y + pad, size - pad * 2, size - pad * 2, radius);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = '#0E7490';
+            ctx.font = `800 ${Math.round(size * 0.44)}px "Inter", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(best.letter, pos.x + size / 2, pos.y + size / 2 + 1);
+
+            if (size >= 38) {
+              ctx.fillStyle = '#0891B2';
+              ctx.font = '700 9px "JetBrains Mono", monospace';
+              ctx.fillText(`★+${best.score}`, pos.x + size / 2, pos.y + pad + 8);
+            }
+            ctx.restore();
+          }
+        }
+
+        // 10. Sequential Light-Beam Word Formation Cascades
+        for (let i = this.wordBeams.length - 1; i >= 0; i--) {
+          const beam = this.wordBeams[i];
+          const elapsed = now - beam.startTime;
+          if (elapsed < 0) continue;
+          if (elapsed >= beam.duration) {
+            this.wordBeams.splice(i, 1);
+            continue;
+          }
+
+          const progress = elapsed / beam.duration;
+          const alpha = Math.sin(progress * Math.PI);
+          const first = this.worldToScreen(beam.cells[0].x + 0.5, beam.cells[0].y + 0.5);
+          const last = this.worldToScreen(
+            beam.cells[beam.cells.length - 1].x + 0.5,
+            beam.cells[beam.cells.length - 1].y + 0.5
+          );
+
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.45;
+          ctx.strokeStyle = beam.color;
+          ctx.lineWidth = Math.max(6, size * 0.62);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(first.x, first.y);
+          ctx.lineTo(last.x, last.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 11. Sparkle & Confetti Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const pt = this.particles[i];
+          const age = now - pt.createdAt;
+          if (age >= pt.duration) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          pt.wx += pt.vx * dt;
+          pt.wy += pt.vy * dt;
+          pt.vy += 3.2 * dt; // Gentle gravity
+          const alpha = 1 - age / pt.duration;
+          const pos = this.worldToScreen(pt.wx, pt.wy);
+          const ptRadius = Math.max(0.25, pt.size * Math.max(0, alpha));
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, ptRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 12. Floating Score Popups
+        for (let i = this.floatingPopups.length - 1; i >= 0; i--) {
+          const p = this.floatingPopups[i];
+          const age = now - p.createdAt;
+          if (age >= p.duration) {
+            this.floatingPopups.splice(i, 1);
+            continue;
+          }
+          const progress = age / p.duration;
+          const alpha = 1 - Math.pow(progress, 2);
+          const pos = this.worldToScreen(p.wx, p.wy);
+          const floatY = pos.y - progress * 40;
+
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.font = '700 12px "JetBrains Mono", monospace';
+          const tw = ctx.measureText(p.text).width + 16;
+          const th = 23;
+
+          ctx.fillStyle = p.points > 0
+            ? (p.owner === 'opponent' ? '#B45309' : '#0F766E')
+            : '#52525B';
+          this._roundRect(ctx, pos.x - tw / 2, floatY - th / 2, tw, th, 999);
+          ctx.fill();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(p.text, pos.x, floatY + 0.5);
+          ctx.restore();
+        }
+      }
+
+      _roundRect(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.infiniteWordingApp = new InfiniteWordingApp();
+    });
+  </script>
+</body>
+</html>
